@@ -4296,6 +4296,13 @@ function setVolumeLevel(level) {
 }
 
 elements.volume.addEventListener("input", () => setVolumeLevel(Number(elements.volume.value)));
+// Back to the defaults: normal speed, no cut point, no wait between tracks, full volume (unmuted).
+$("reset-playback").addEventListener("click", () => {
+  setSpeed(1);
+  setSkipAfter(0);
+  setGap(0);
+  setVolumeLevel(100);
+});
 elements.volume.addEventListener("wheel", event => {
   event.preventDefault();
   // The wheel moves in steps of 5, landing on multiples of 5 (e.g. 34 → 35 → 40); dragging keeps the slider's finer step.
