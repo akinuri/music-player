@@ -4296,6 +4296,31 @@ function setVolumeLevel(level) {
 }
 
 elements.volume.addEventListener("input", () => setVolumeLevel(Number(elements.volume.value)));
+// The gear in the card's corner shows or hides the row with speed, wait and reset (hidden by default, remembered).
+// While hidden, the gear is tinted when speed or wait isn't the default, so a changed setting isn't out of sight.
+let playbackSettingsShown = false;
+try { playbackSettingsShown = localStorage.getItem("playbackSettings") === "1"; } catch {}
+
+function renderPlaybackSettings() {
+  const toggle = $("playback-settings-toggle");
+  $("playback-settings").classList.toggle("hidden", !playbackSettingsShown);
+  $("playback-settings").classList.toggle("flex", playbackSettingsShown);
+  toggle.setAttribute("aria-pressed", String(playbackSettingsShown));
+  toggle.title = playbackSettingsShown ? "Hide playback settings" : "Playback settings";
+  toggle.setAttribute("aria-label", toggle.title);
+  const changed = elements.speed.hasAttribute("data-changed") || elements.gap.hasAttribute("data-changed");
+  toggle.toggleAttribute("data-changed", !playbackSettingsShown && changed);
+}
+
+$("playback-settings-toggle").addEventListener("click", () => {
+  playbackSettingsShown = !playbackSettingsShown;
+  try { localStorage.setItem("playbackSettings", playbackSettingsShown ? "1" : "0"); } catch {}
+  renderPlaybackSettings();
+});
+new MutationObserver(renderPlaybackSettings).observe(elements.speed, { attributeFilter: ["data-changed"] });
+new MutationObserver(renderPlaybackSettings).observe(elements.gap, { attributeFilter: ["data-changed"] });
+renderPlaybackSettings();
+
 // Back to the defaults: normal speed, no cut point, no wait between tracks, full volume (unmuted).
 $("reset-playback").addEventListener("click", () => {
   setSpeed(1);
