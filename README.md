@@ -50,3 +50,7 @@ Serve the project root with any static server (for example `npx serve .`). To pu
 ```sh
 npm test
 ```
+
+## Screenshot
+
+![The library as an album grid, with the player and the current playlist](docs/screenshot.png)
