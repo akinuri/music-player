@@ -90,7 +90,7 @@ function notice(message, error = false, warnings = [], { sticky = false } = {}) 
   noticeLeaving = null;
   const content = elements["notice-content"];
   content.textContent = message;
-  element.className = `fixed right-4 top-4 z-40 flex w-[min(26rem,calc(100vw-2rem))] items-start gap-3 overflow-hidden rounded-lg border px-4 py-3 text-base shadow-lg sm:right-6 lg:right-8 ${error ? "border-bd-danger bg-danger-soft text-danger" : "border-bd-ok bg-ok-soft text-forest"}`;
+  element.className = `fixed right-4 top-4 z-40 flex w-[min(26rem,calc(100vw-2rem))] items-start gap-3 overflow-hidden rounded-lg border px-4 py-3 text-base shadow-lg backdrop-blur-sm sm:right-6 lg:right-8 ${error ? "border-bd-danger bg-danger-soft/75 text-danger" : "border-bd-ok bg-ok-soft/75 text-forest"}`;
   const bar = elements["notice-progress"];
   bar.classList.toggle("hidden", sticky);
   if (!sticky) {
