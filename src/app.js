@@ -4,7 +4,8 @@ import { readCover, readFields, readId3v1, tagLength, TagWriteError, writeTags }
 import { describeMedia, formatBytes, mediaInfoText } from "./mediainfo.js";
 import { Covers } from "./covers.js";
 import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
-import { loadLibrary, saveLibrary, deleteLibrary, loadSavedPlaylists, saveSavedPlaylist, deleteSavedPlaylist } from "./storage.js";
+import { loadLibrary, saveLibrary, deleteLibrary, loadSavedPlaylists, saveSavedPlaylist, deleteSavedPlaylist, loadLoudness, saveLoudness } from "./storage.js";
+import { measureLoudness, normalizationGain } from "./loudness.js";
 import { Playback } from "./playback.js";
 import { buildYearTimeline } from "./analysis.js";
 import { Visualizer } from "./visualizer.js";
@@ -326,6 +327,13 @@ function setPageTitle(text, scroll) {
   titleTimer = setInterval(tick, TITLE_STEP_MS);
 }
 
+// What to keep a track's cover and loudness under: its path and file version, so a changed file is looked at again
+// (null for dropped music, which isn't kept).
+function storedTrackKey(path) {
+  const track = !isDropped(path) && trackFor(path);
+  return track ? `${path}@${track.lastModified ?? ""}:${track.size ?? ""}` : null;
+}
+
 // Cover art (see covers.js). Library tracks keep their thumbnails by path and modification time; dropped music only
 // for the session. A track whose folder needs reconnecting is simply tried again later.
 const covers = new Covers({
@@ -341,10 +349,7 @@ const covers = new Covers({
     const source = sourceOf(path);
     return source ? { directory: source.handle, path: relativePath(path) } : null;
   },
-  key: path => {
-    const track = !isDropped(path) && trackFor(path);
-    return track ? `${path}@${track.lastModified ?? ""}:${track.size ?? ""}` : null;
-  }
+  key: storedTrackKey
 });
 
 // Covers in lists load as they come into view (a little before), not all at once.
@@ -3641,7 +3646,7 @@ elements["analysis-chart"].addEventListener("wheel", event => {
   const step = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaMode === 2 ? event.deltaY * chart.clientWidth : event.deltaY;
   chart.scrollLeft += step;
 }, { passive: false });
-for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { if (currentView === "visualizer") visualizer.connect(); });
+for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { if (currentView === "visualizer" || matchStrength()) visualizer.connect(); });
 
 // While music plays, switch to the visualizer after a stretch without user input.
 const IDLE_VISUALIZER_MS = 30_000;
@@ -4349,6 +4354,130 @@ elements.mute.addEventListener("click", () => {
   }
 });
 renderVolume();
+
+// Loudness matching: each track plays at one gain that brings it toward the same loudness (see loudness.js), so the
+// volume doesn't need adjusting from track to track. Nothing within a track changes. The strength (0-100%, 0 is off)
+// sets how far each track is moved; like the volume, its button switches it off and back on at the same strength. The
+// loudness is measured from the file and remembered: the playing track, then the next one in the playlist ahead of
+// time, so moving on applies its gain right away. Until a track's loudness is known (or for very long files, which
+// aren't decoded whole), the last track's gain stays, and the right one applies once measured.
+const MAX_MEASURED_SECONDS = 10 * 60;
+let loudnessMatch = 0;
+let loudnessMatchOff = false;
+try {
+  const stored = Number(localStorage.getItem("loudnessMatch"));
+  if (Number.isFinite(stored)) loudnessMatch = Math.min(100, Math.max(0, stored));
+  loudnessMatchOff = localStorage.getItem("loudnessMatchOff") === "1";
+} catch {}
+// The strength in effect (0 while switched off).
+const matchStrength = () => (loudnessMatchOff ? 0 : loudnessMatch);
+// Measurements in progress or done this session, by track path.
+const loudnessByPath = new Map();
+
+// read(): the file's contents (an ArrayBuffer), asked for only when the loudness isn't stored yet.
+async function measureTrack(path, read) {
+  const key = storedTrackKey(path);
+  if (key) {
+    const stored = await loadLoudness(key).catch(error => console.error("Could not read a track's loudness:", error));
+    if (stored) return stored;
+  }
+  const buffer = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await read());
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  const measured = measureLoudness(channels, buffer.sampleRate);
+  if (key) saveLoudness(key, measured).catch(error => console.error("Could not save a track's loudness:", error));
+  return measured;
+}
+
+// The track's loudness, measured once per session (null when it couldn't be).
+function trackLoudness(path, read) {
+  if (!loudnessByPath.has(path)) {
+    loudnessByPath.set(path, measureTrack(path, read).catch(error => {
+      console.error("Could not measure a track's loudness:", error);
+      loudnessByPath.delete(path);
+      return null;
+    }));
+  }
+  return loudnessByPath.get(path);
+}
+
+// Measures the playlist track after `path` ahead of time, when its folder is reachable without asking.
+function measureNext(path) {
+  const paths = playlistPaths();
+  const index = paths.indexOf(path);
+  const next = index >= 0 ? paths[index + 1] : undefined;
+  const track = next && trackFor(next);
+  if (!track || !(track.duration <= MAX_MEASURED_SECONDS)) return;
+  const source = !isDropped(next) && sourceOf(next);
+  if (source && permissionOf(source) !== "granted") return;
+  trackLoudness(next, async () => (await trackFile(next)).arrayBuffer());
+}
+
+async function applyLoudnessMatch() {
+  if (!matchStrength()) {
+    visualizer.setGain(1);
+    return;
+  }
+  const { path, url } = player;
+  if (!path || !url) return;
+  if (player.audio.duration <= MAX_MEASURED_SECONDS) {
+    const measured = await trackLoudness(path, async () => (await fetch(url)).arrayBuffer());
+    if (measured && matchStrength() && player.path === path) visualizer.setGain(normalizationGain(measured, matchStrength() / 100));
+  }
+  // One file at a time: the next track once this one is done.
+  if (matchStrength() && player.path === path) measureNext(path);
+}
+
+function renderLoudnessMatch() {
+  const strength = matchStrength();
+  $("loudness-match").value = String(strength);
+  $("loudness-match-value").textContent = `${strength}%`;
+  const button = $("loudness-match-off");
+  const label = strength ? "Turn off loudness matching" : "Turn on loudness matching";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.querySelector("use").setAttribute("href", strength ? "#icon-normalize" : "#icon-normalize-off");
+}
+
+function saveLoudnessMatch() {
+  try {
+    localStorage.setItem("loudnessMatch", String(loudnessMatch));
+    localStorage.setItem("loudnessMatchOff", loudnessMatchOff ? "1" : "0");
+  } catch {}
+  if (matchStrength()) visualizer.connect();
+  renderLoudnessMatch();
+  applyLoudnessMatch();
+}
+
+// Moving the slider to 0 switches matching off (keeping the strength to come back to); anywhere else sets the strength.
+function setLoudnessMatch(value) {
+  const level = Math.min(100, Math.max(0, value));
+  loudnessMatchOff = level === 0;
+  if (level > 0) loudnessMatch = level;
+  saveLoudnessMatch();
+}
+
+$("loudness-match-off").addEventListener("click", () => {
+  if (matchStrength()) {
+    loudnessMatchOff = true;
+  } else {
+    loudnessMatchOff = false;
+    if (loudnessMatch === 0) loudnessMatch = 50;
+  }
+  saveLoudnessMatch();
+});
+
+$("loudness-match").addEventListener("input", () => setLoudnessMatch(Number($("loudness-match").value)));
+$("loudness-match").addEventListener("wheel", event => {
+  event.preventDefault();
+  const STEP = 10;
+  const current = matchStrength();
+  const next = event.deltaY < 0 ? Math.floor(current / STEP) * STEP + STEP : Math.ceil(current / STEP) * STEP - STEP;
+  setLoudnessMatch(next);
+}, { passive: false });
+player.audio.addEventListener("loadedmetadata", applyLoudnessMatch);
+// Playing without a click (media keys) still routes through the gain.
+player.audio.addEventListener("play", () => { if (matchStrength()) visualizer.connect(); });
+renderLoudnessMatch();
 
 const routeModes = { tracks: "track", artists: "artist", albums: "album" };
 let historyReady = false;

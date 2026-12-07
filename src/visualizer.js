@@ -143,6 +143,9 @@ export class Visualizer {
     new MutationObserver(() => this.wake()).observe(document.documentElement, { attributes: true });
     this.context = null;
     this.analyser = null;
+    // The output gain after the analyser (loudness matching), so the bars show the file as it is.
+    this.gain = null;
+    this.gainValue = 1;
     this.data = null;
     this.levels = [];
     this.peaks = [];
@@ -167,7 +170,8 @@ export class Visualizer {
     return this.context?.sampleRate ?? 48000;
   }
 
-  // Routing the audio through Web Audio needs a running context; connecting a suspended one would mute playback.
+  // Routing the audio through Web Audio needs a running context; connecting a suspended one would mute playback. The
+  // graph also carries the output gain, so it's connected for loudness matching too, not only for the visualizer.
   connect() {
     if (this.analyser) return;
     this.context ??= new AudioContext();
@@ -182,8 +186,17 @@ export class Visualizer {
     this.analyser.smoothingTimeConstant = this.timeSmoothing();
     this.data = new Uint8Array(this.analyser.frequencyBinCount);
     const source = this.context.createMediaElementSource(this.audio);
+    this.gain = this.context.createGain();
+    this.gain.gain.value = this.gainValue;
     source.connect(this.analyser);
-    this.analyser.connect(this.context.destination);
+    this.analyser.connect(this.gain);
+    this.gain.connect(this.context.destination);
+  }
+
+  // Sets the output gain (linear), at once.
+  setGain(value) {
+    this.gainValue = value;
+    this.gain?.gain.setValueAtTime(value, this.context.currentTime);
   }
 
   start() {

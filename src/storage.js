@@ -5,6 +5,7 @@ const KEY = "current";
 const PLAYLIST_PREFIX = "playlist:";
 // Cover thumbnails, by track path and modification time (see covers.js); null records that a track has none.
 const COVER_PREFIX = "cover:";
+const LOUDNESS_PREFIX = "loudness:";
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -62,4 +63,13 @@ export function loadCover(key) {
 
 export function saveCover(key, thumbnail) {
   return transaction("readwrite", store => store.put(thumbnail, `${COVER_PREFIX}${key}`));
+}
+
+// A track's measured loudness ({ loudness, peak }, see loudness.js), by the same key as its cover; undefined when not measured yet.
+export function loadLoudness(key) {
+  return transaction("readonly", store => store.get(`${LOUDNESS_PREFIX}${key}`));
+}
+
+export function saveLoudness(key, measured) {
+  return transaction("readwrite", store => store.put(measured, `${LOUDNESS_PREFIX}${key}`));
 }
