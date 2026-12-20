@@ -2052,6 +2052,8 @@ async function updateSavedTracks(saved, tracks, action) {
     const updated = { ...saved, tracks };
     await saveSavedPlaylist(updated);
     savedPlaylists = savedPlaylists.map(item => item.id === saved.id ? updated : item);
+    // The rows are matched to the library by position, which just changed.
+    refreshSelectedPlaylistMatch();
   } catch (error) {
     console.error("Could not update playlist:", error);
     notice(`Couldn't ${action} the track. The playlist was not changed.`, true);
