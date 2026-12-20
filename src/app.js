@@ -2662,10 +2662,8 @@ function setDropState(active, hovered = null) {
 }
 
 // dragenter/dragleave pairs get unbalanced as the cursor crosses (or re-rendered) child elements, which made the targets flicker.
-// dragover keeps firing every few dozen ms while a drag is over the page, so the state lives as long as dragover does.
-let dragEndTimer = 0;
+// So the state is set on dragover and stays, also while the cursor rests, until the drop or the drag leaves the window.
 function endDrag() {
-  clearTimeout(dragEndTimer);
   setDropState(false);
 }
 
@@ -2675,8 +2673,10 @@ document.addEventListener("dragover", event => {
   const target = dropTargetAt(event);
   event.dataTransfer.dropEffect = target ? "copy" : "none";
   setDropState(true, target?.node);
-  clearTimeout(dragEndTimer);
-  dragEndTimer = setTimeout(endDrag, 200);
+});
+// Leaving the window (or cancelling with Esc) is the dragleave that enters no other element.
+document.addEventListener("dragleave", event => {
+  if (!event.relatedTarget) endDrag();
 });
 document.addEventListener("drop", async event => {
   if (!dragHasFiles(event)) return;
