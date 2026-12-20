@@ -17,7 +17,7 @@ import { migrateLibrary, relativePath, splitKey, withoutSource, withSourceTracks
 import { filterLibraryTracks, groupArtistLabel, groupKey, groupLibraryTracks, sortLibraryGroups, sortLibraryTracks } from "./library.js";
 
 const $ = id => document.getElementById(id);
-const elements = Object.fromEntries(["choose-folder", "reconnect", "rescan", "reset-library", "sources-list", "sources-empty", "sources-footer", "sources-toggle", "sources-body", "sources-count", "sources-header", "source-filter", "source-filter-label", "source-filter-menu", "search", "track-count", "artist-nav-count", "album-nav-count", "track-nav-count", "library-heading", "library-title", "tracks-table", "track-rows", "groups-table", "group-rows", "group-albums-col", "group-albums-heading", "group-artist-col", "group-artist-heading", "group-year-col", "group-year-heading", "group-name-heading", "track-artist-col", "track-artist-heading", "track-album-col", "track-album-heading", "library-meta", "notice", "notice-content", "notice-progress", "dismiss-notice", "empty", "empty-title", "empty-description", "nav-library", "nav-artist", "nav-album", "nav-track", "nav-playlists", "nav-analysis", "nav-visualizer", "visualizer-view", "visualizer-empty", "nav-lyrics", "lyrics-view", "lyrics-meta", "lyrics-format", "lyrics-offset", "lyrics-earlier", "lyrics-later", "lyrics-offset-value", "lyrics-lines", "lyrics-empty", "analysis-view", "analysis-heading", "analysis-title", "analysis-meta", "analysis-albums", "analysis-tracks", "analysis-empty", "analysis-body", "analysis-chart", "analysis-detail", "playlist-nav-items", "library-view", "playlists-view", "saved-title", "saved-playlists-heading", "saved-meta", "saved-actions", "import-file", "rename-form", "rename-input", "rename-submit", "rename-cancel", "saved-playlists", "saved-empty", "playlist", "playlist-drop", "playlist-stats-tabs", "playlist-count", "playlist-nav-count", "playlist-duration", "playlist-empty", "save-playlist", "save-form", "playlist-name", "save-submit", "save-cancel", "generate-playlist", "generate-form", "generate-field", "generate-minutes", "generate-toggle", "generate-options", "generate-submit", "generate-cancel", "clear-playlist", "context-menu", "context-info", "context-tags", "context-remove", "context-focus", "context-reload", "context-install", "now-playing", "now-artist", "previous", "play-pause", "stop", "next", "elapsed", "seek", "playback-duration", "speed", "speed-label", "speed-menu", "gap", "gap-label", "gap-menu", "mute", "volume", "volume-value", "cut-handle", "now-cover", "library-cover", "library-header-rows", "library-header-top", "library-header-controls", "library-header-static", "album-grid", "album-view-controls", "album-sort-controls", "album-sort", "album-sort-direction"].map(id => [id, $(id)]));
+const elements = Object.fromEntries(["choose-folder", "reconnect", "rescan", "reset-library", "sources-list", "sources-empty", "sources-footer", "sources-toggle", "sources-body", "sources-count", "sources-header", "source-filter", "source-filter-label", "source-filter-menu", "search", "track-count", "artist-nav-count", "album-nav-count", "track-nav-count", "library-heading", "library-title", "tracks-table", "track-rows", "groups-table", "group-rows", "group-albums-col", "group-albums-heading", "group-artist-col", "group-artist-heading", "group-year-col", "group-year-heading", "group-name-heading", "track-artist-col", "track-artist-heading", "track-album-col", "track-album-heading", "library-meta", "notice", "notice-content", "notice-progress", "dismiss-notice", "empty", "empty-title", "empty-description", "nav-library", "nav-artist", "nav-album", "nav-track", "nav-playlists", "nav-analysis", "nav-visualizer", "visualizer-view", "visualizer-empty", "nav-lyrics", "lyrics-view", "lyrics-meta", "lyrics-format", "lyrics-offset", "lyrics-earlier", "lyrics-later", "lyrics-offset-value", "lyrics-lines", "lyrics-empty", "analysis-view", "analysis-heading", "analysis-title", "analysis-meta", "analysis-albums", "analysis-tracks", "analysis-empty", "analysis-body", "analysis-chart", "analysis-detail", "playlist-nav-items", "library-view", "playlists-view", "saved-title", "saved-playlists-heading", "saved-meta", "saved-actions", "import-file", "rename-form", "rename-input", "rename-submit", "rename-cancel", "saved-drop", "saved-playlists", "saved-empty", "playlist", "playlist-drop", "playlist-stats-tabs", "playlist-count", "playlist-nav-count", "playlist-duration", "playlist-empty", "save-playlist", "save-form", "playlist-name", "save-submit", "save-cancel", "generate-playlist", "generate-form", "generate-field", "generate-minutes", "generate-toggle", "generate-options", "generate-submit", "generate-cancel", "clear-playlist", "context-menu", "context-info", "context-tags", "context-remove", "context-focus", "context-reload", "context-install", "now-playing", "now-artist", "previous", "play-pause", "stop", "next", "elapsed", "seek", "playback-duration", "speed", "speed-label", "speed-menu", "gap", "gap-label", "gap-menu", "mute", "volume", "volume-value", "cut-handle", "now-cover", "library-cover", "library-header-rows", "library-header-top", "library-header-controls", "library-header-static", "album-grid", "album-view-controls", "album-sort-controls", "album-sort", "album-sort-direction"].map(id => [id, $(id)]));
 const sortButtons = document.querySelectorAll("[data-sort]");
 const groupSortButtons = document.querySelectorAll("[data-group-sort]");
 let library = null;
@@ -182,8 +182,8 @@ async function trackFile(path) {
   return getTrackFile(source.handle, relativePath(path));
 }
 
-// Music dropped on the current playlist plays straight from the dropped files and is never added to the library or
-// saved: it lives in memory under "drop:<n>/<path>" keys and is forgotten on reload or once it leaves the playlist.
+// Dropped music plays straight from the dropped files and is never added to the library: it lives in memory under
+// "drop:<n>/<path>" keys and, unless a saved playlist holds it, is forgotten on reload or once it leaves the playlist.
 const dropped = new Map();
 const isDropped = path => !!path && path.startsWith("drop:");
 // The current playlist when there is no library yet (only dropped music); kept in memory, with the saved playlist it
@@ -196,8 +196,8 @@ const loadedPlaylistId = () => (library ? library.loadedPlaylistId : unsavedLoad
 // playlist, holding the dropped files' handles so they can be played again after a reload (with the browser's consent).
 const isDirectPlaylist = saved => saved?.instant === true;
 
-// Makes a direct-play playlist's tracks playable in this session.
-function registerDirectTracks(saved) {
+// Makes a saved playlist's dropped tracks playable in this session.
+function registerDroppedTracks(saved) {
   for (const track of saved.tracks) {
     if (!isDropped(track.path) || dropped.has(track.path) || !track.handle) continue;
     const { handle, directory, relative, ...info } = track;
@@ -1991,9 +1991,11 @@ async function saveNamedPlaylist() {
   busy = true;
   render();
   try {
-    // Dropped music isn't in the library, so a saved playlist can't find it again.
-    const skipped = playlistPaths().filter(isDropped).length;
-    const saved = createSavedPlaylist(name, { ...library, playlist: playlistPaths().filter(path => !isDropped(path)) }, existing);
+    // Dropped music isn't in the library, so it's left out, except what the replaced playlist already holds.
+    const held = new Set(existing?.tracks.map(track => track.path));
+    const paths = playlistPaths().filter(path => !isDropped(path) || (held.has(path) && dropped.has(path)));
+    const skipped = playlistPaths().length - paths.length;
+    const saved = { ...createSavedPlaylist(name, { ...library, playlist: paths }, existing), tracks: paths.map(trackSnapshot) };
     await saveSavedPlaylist(saved);
     savedPlaylists = [...savedPlaylists.filter(item => item.id !== saved.id), saved];
     library = { ...library, loadedPlaylistId: saved.id };
@@ -2148,8 +2150,8 @@ async function growDirectPlaylist(added, extra) {
 }
 
 function forgetDropped(paths) {
-  // Tracks of saved direct-play playlists stay playable even when they leave the current playlist.
-  const kept = new Set([...paths, ...savedPlaylists.filter(isDirectPlaylist).flatMap(saved => saved.tracks.map(track => track.path))]);
+  // Tracks of saved playlists stay playable even when they leave the current playlist.
+  const kept = new Set([...paths, ...savedPlaylists.flatMap(saved => saved.tracks.map(track => track.path))]);
   for (const key of dropped.keys()) {
     if (!kept.has(key) && key !== player.path) {
       dropped.delete(key);
@@ -2158,7 +2160,7 @@ function forgetDropped(paths) {
   }
 }
 
-// Dropping music (on the current playlist or the playlists' import button) works in steps shared by both targets.
+// Dropping music (on the current playlist, a saved one, or to create one) works in steps shared by all targets.
 
 // Everything on a DataTransfer must be taken synchronously, before the first await.
 function takeDrop(dataTransfer) {
@@ -2228,7 +2230,7 @@ async function createDirectPlaylist(found, keys) {
   return saved;
 }
 
-// Reads tags and durations of dropped music in the background, then stores them in the direct-play playlists holding it.
+// Reads tags and durations of dropped music in the background, then stores them in the saved playlists holding it.
 async function fillDropDetails(keys) {
   let lastRender = Date.now();
   for (const key of keys) {
@@ -2253,7 +2255,7 @@ async function fillDropDetails(keys) {
     }
   }
   const keySet = new Set(keys);
-  for (const saved of savedPlaylists.filter(item => isDirectPlaylist(item) && item.tracks.some(track => keySet.has(track.path)))) {
+  for (const saved of savedPlaylists.filter(item => item.tracks.some(track => keySet.has(track.path)))) {
     const updated = { ...saved, tracks: saved.tracks.map(track => keySet.has(track.path) ? trackSnapshot(track.path) : track) };
     try {
       await saveSavedPlaylist(updated);
@@ -2605,15 +2607,60 @@ async function dropOnPlaylists(dataTransfer) {
   await fillDropDetails(keys);
 }
 
-// Buttons that accept dropped files. The import button is re-created on render, so targets are looked up on demand.
+// Dropped on the open saved playlist: the music is added to its end. Like other edits to a saved playlist, this leaves the
+// current playlist alone, even if it was loaded from this one.
+async function dropToSavedPlaylist(dataTransfer) {
+  const id = selectedPlaylistId;
+  let found, texts;
+  try {
+    ({ found, texts } = await readDrop(takeDrop(dataTransfer)));
+  } catch (error) {
+    console.error("Could not read dropped items:", error);
+    notice("Couldn't read what was dropped. Check browser permissions and try again.", true);
+    return;
+  }
+  if (!found.length) {
+    notice("No music files in what was dropped.", true);
+    return;
+  }
+  if (busy) {
+    notice("Wait for the current task to finish, then drop again.", true);
+    return;
+  }
+  const saved = savedPlaylists.find(item => item.id === id);
+  if (!saved) return;
+  busy = true;
+  render();
+  const keys = registerDrop(found, texts);
+  try {
+    await appendToSavedPlaylist(saved, keys);
+    notice(`Added ${keys.length.toLocaleString()} ${keys.length === 1 ? "track" : "tracks"} to "${saved.name}".`);
+  } catch (error) {
+    console.error("Could not add to the playlist:", error);
+    for (const key of keys) dropped.delete(key);
+    notice("Couldn't add the tracks. The playlist was not changed.", true);
+    return;
+  } finally {
+    busy = false;
+    render();
+  }
+  if (selectedPlaylistId === id) refreshSelectedPlaylistMatch();
+  await fillDropDetails(keys);
+}
+
+// Same look as the buttons, except a whole panel can't grow: the dashed edge is an inset outline (so the list doesn't
+// shift) and the caption sits in its middle.
+const panelDrop = {
+  inside: true,
+  active: ["outline", "outline-[3px]", "outline-dashed", "-outline-offset-4", "outline-primary"], hover: ["!outline", "!bg-accent-soft", "!text-deep"]
+};
+
+// Elements that accept dropped files. The import button is re-created on render, so they are looked up on demand.
 const dropTargets = [
   { element: () => elements["choose-folder"], enabled: canDropFolder, drop: dropFolder, text: "Drop folders" },
-  // Same look as the buttons, except a whole panel can't grow: the dashed edge is an inset outline (so the list doesn't
-  // shift) and the caption sits in its middle.
-  {
-    element: () => elements["playlist-drop"], enabled: () => !busy, drop: dropToPlaylist, text: "Drop to play", inside: true,
-    active: ["outline", "outline-[3px]", "outline-dashed", "-outline-offset-4", "outline-primary"], hover: ["!outline", "!bg-accent-soft", "!text-deep"]
-  },
+  { element: () => elements["playlist-drop"], enabled: () => !busy, drop: dropToPlaylist, text: "Drop to play", ...panelDrop },
+  // The open saved playlist's list.
+  { element: () => elements["saved-drop"], enabled: () => !busy && savedPlaylists.some(saved => saved.id === selectedPlaylistId), drop: dropToSavedPlaylist, text: "Add to playlist", ...panelDrop },
   // The playlists card clips its contents (rounded corners), which would cut off the enlarged button, so unclip it while dragging.
   { element: () => document.querySelector("[data-drop=playlists]"), enabled: () => !busy, drop: dropOnPlaylists, text: "Drop playlists (.json) or music", unclip: node => node.closest("section") }
 ];
@@ -4613,8 +4660,8 @@ async function init() {
     const [storedLibrary, storedPlaylists] = await Promise.all([loadLibrary(), loadSavedPlaylists()]);
     library = migrateLibrary(storedLibrary);
     savedPlaylists = storedPlaylists.map(migrateSavedPlaylist);
-    for (const saved of savedPlaylists.filter(isDirectPlaylist)) registerDirectTracks(saved);
-    // Dropped music not kept by a direct-play playlist was only in memory and can't be played after a reload.
+    for (const saved of savedPlaylists) registerDroppedTracks(saved);
+    // Dropped music not kept by a saved playlist was only in memory and can't be played after a reload.
     if (library?.playlist.some(path => isDropped(path) && !dropped.has(path))) library = { ...library, playlist: library.playlist.filter(path => !isDropped(path) || dropped.has(path)) };
     if (library && library !== storedLibrary) await saveLibrary(library);
     // Show the library right away; access checks follow.
