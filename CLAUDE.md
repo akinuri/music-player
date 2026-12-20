@@ -41,6 +41,20 @@ There is no linter, formatter or typecheck step.
 
 External themes (e.g. `music-player-christmas.user.js`, a userscript) rely on these, so keep them stable: `--c-*` CSS variables on `:root` holding `r g b` triplets, `<html data-theme="light|dark">`, the `themechange` event on `document`, `#theme-switch` with `[data-theme-option]` buttons, and `data-panel` on panels. Canvases re-read colors on their next draw.
 
+## Installed app: "Open with" troubleshooting (Windows)
+
+Both of these were Chrome's doing, not the app's code (found Dec 2026, Chrome 157). Check them before debugging `launchQueue` or the manifest.
+
+- **Missing from "Open with" / files don't open:** Chrome had dropped the file registration, most likely after "Don't allow" + "remember" on its prompt. Sign: no `Music player.exe` in `%LOCALAPPDATA%\Google\Chrome\User Data\Default\Web Applications\_crx_<app id>\` (the app id is in the Start menu shortcut's target). Fix: `chrome://app-settings/<app id>` → turn on **Opening supported files**, then pick the app again in Windows. No reinstall needed.
+- **Blank file icon:** Chrome registers the file type with an empty icon (`DefaultIcon` = `,0`). Not caused by the manifest icon sizes; Chrome builds a good `.ico` (8–256px) from them. Fix below, for this PC only; Chrome may blank it again when it re-registers the app. If the old icon sticks, restart Explorer.
+
+```powershell
+Get-ChildItem HKCU:\Software\Classes | Where-Object { $_.PSChildName -like "Chrome.*" -and $_.GetValue("FileExtensions") -like "*.mp3*" } | ForEach-Object {
+    $app = $_.OpenSubKey("Application")
+    if ($app.GetValue("ApplicationName") -eq "Music player") { Set-Item "$($_.PSPath)\DefaultIcon" $app.GetValue("ApplicationIcon") }
+}
+```
+
 ## Tests
 
 Tests use `node:test` + `node:assert/strict` and import directly from `src/` (no build needed). Browser APIs are stubbed per test by temporarily replacing globals (e.g. `globalThis.Audio`, `URL.createObjectURL`) and restoring them in `finally`. Logic worth testing should live in the pure modules rather than `app.js`, which has no tests.
