@@ -145,7 +145,8 @@
             text-transform: uppercase;
             color: rgb(var(--faint));
         }
-        .setting { padding-bottom: 14px; user-select: none; }
+        .setting { display: block; padding-bottom: 14px; user-select: none; }
+        h2.next { margin-top: 8px; }
         .setting-head {
             display: flex;
             justify-content: space-between;
@@ -265,7 +266,12 @@
 
     <main>
         <section class="panel settings">
-            <h2>Saved image</h2>
+            <h2>Waveform</h2>
+            <label class="setting">
+                <span class="setting-head">Smoothing <output id="smooth-value"></output></span>
+                <input id="smooth" type="range" min="0" max="5000" step="50">
+            </label>
+            <h2 class="next">Saved image</h2>
             <label class="setting">
                 <span class="setting-head">Image width <output id="width-value"></output></span>
                 <input id="width" type="range" min="800" max="8000" step="100">

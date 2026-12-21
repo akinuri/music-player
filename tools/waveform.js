@@ -1,7 +1,7 @@
 // Waveform of a whole song: a zoomable preview, and a PNG of the whole song with a time axis.
 
 const SETTINGS_KEY = "waveform-tool";
-// Peaks are kept per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
+// Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
 const BLOCK = 256;
 const TICK_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 const TICK_SPACING = 60;
@@ -24,22 +24,27 @@ const fitButton = /** @type {HTMLButtonElement} */ ($("fit"));
 
 /** Each setting: its slider and how its value reads. */
 const SETTINGS = {
+    smooth: { input: /** @type {HTMLInputElement} */ ($("smooth")), format: value => (!value ? "Off" : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(value % 100 ? 2 : 1)} s`) },
     width: { input: /** @type {HTMLInputElement} */ ($("width")), format: value => `${value} px` },
     wave: { input: /** @type {HTMLInputElement} */ ($("wave")), format: value => `${value} px` }
 };
 
 /** @type {Record<keyof SETTINGS, number>} */
-const settings = { width: 1600, wave: 90 };
+const settings = { smooth: 100, width: 1600, wave: 90 };
 try {
-    const { width, wave } = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    Object.assign(settings, width && { width }, wave && { wave });
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+    for (const key of Object.keys(settings)) {
+        if (typeof saved[key] === "number") {
+            settings[key] = saved[key];
+        }
+    }
 } catch {
     // Unreadable settings: keep the defaults.
 }
 
 /**
  * @typedef {{ name: string, samples: Float32Array, sampleRate: number, duration: number, peak: number,
- *     blockMin: Float32Array, blockMax: Float32Array }} Audio
+ *     squares: Float64Array }} Audio
  */
 /** @type {Audio | null} */
 let audio = null;
@@ -95,27 +100,28 @@ async function openFile(file) {
             }
         }
         const blocks = Math.ceil(samples.length / BLOCK);
-        const blockMin = new Float32Array(blocks);
-        const blockMax = new Float32Array(blocks);
+        // Running total of squared samples at each block start, for the loudness (RMS) of any stretch.
+        const squares = new Float64Array(blocks + 1);
         let peak = 0;
         for (let b = 0; b < blocks; b++) {
             let min = 0;
             let max = 0;
+            let sum = 0;
             const end = Math.min(samples.length, (b + 1) * BLOCK);
             for (let i = b * BLOCK; i < end; i++) {
                 const value = samples[i];
+                sum += value * value;
                 if (value < min) {
                     min = value;
                 } else if (value > max) {
                     max = value;
                 }
             }
-            blockMin[b] = min;
-            blockMax[b] = max;
+            squares[b + 1] = squares[b] + sum;
             peak = Math.max(peak, max, -min);
         }
         const duration = samples.length / buffer.sampleRate;
-        audio = { name: file.name.replace(/\.[^.]+$/, ""), samples, sampleRate: buffer.sampleRate, duration, peak: peak || 1, blockMin, blockMax };
+        audio = { name: file.name.replace(/\.[^.]+$/, ""), samples, sampleRate: buffer.sampleRate, duration, peak: peak || 1, squares };
         view.start = 0;
         view.end = duration;
         $("file-name").textContent = audio.name;
@@ -139,13 +145,56 @@ async function openFile(file) {
 }
 
 /**
+ * Loudness (RMS) of samples `from`–`to`. Long stretches go by whole blocks, which is close enough to draw.
+ * @param {Audio} audio
+ */
+function rms(audio, from, to) {
+    const { samples, squares } = audio;
+    from = Math.max(0, Math.floor(from));
+    to = Math.min(samples.length, Math.ceil(to));
+    if (to <= from) {
+        return 0;
+    }
+    if (to - from >= BLOCK * 8) {
+        const firstBlock = Math.floor(from / BLOCK);
+        const lastBlock = Math.min(squares.length - 1, Math.ceil(to / BLOCK));
+        const count = Math.min(samples.length, lastBlock * BLOCK) - firstBlock * BLOCK;
+        return Math.sqrt((squares[lastBlock] - squares[firstBlock]) / count);
+    }
+    let sum = 0;
+    for (let i = from; i < to; i++) {
+        sum += samples[i] * samples[i];
+    }
+    return Math.sqrt(sum / (to - from));
+}
+
+/**
+ * The song's loudest level at the current smoothing, checked at 2000 points (cached until either changes).
+ * @param {Audio} audio
+ */
+function loudestLevel(audio) {
+    const { samples, sampleRate } = audio;
+    if (loudestCache.audio !== audio || loudestCache.smooth !== settings.smooth) {
+        const half = Math.max((settings.smooth / 1000) * sampleRate, samples.length / 4000) / 2;
+        let loudest = 1e-9;
+        for (let center = 0; center < samples.length; center += samples.length / 2000) {
+            loudest = Math.max(loudest, rms(audio, center - half, center + half));
+        }
+        Object.assign(loudestCache, { audio, smooth: settings.smooth, loudest });
+    }
+    return loudestCache.loudest;
+}
+/** @type {{ audio: Audio | null, smooth: number, loudest: number }} */
+const loudestCache = { audio: null, smooth: -1, loudest: 1 };
+
+/**
  * Draws the waveform of `start`–`end` seconds into a box of the canvas.
  * @param {CanvasRenderingContext2D} ctx
  * @param {Audio} audio
  * @param {{ x: number, y: number, width: number, height: number }} box
  */
 function drawWave(ctx, audio, box, start, end, color) {
-    const { samples, sampleRate, peak, blockMin, blockMax } = audio;
+    const { samples, sampleRate, peak } = audio;
     const first = start * sampleRate;
     const perPixel = ((end - start) * sampleRate) / box.width;
     const mid = box.y + box.height / 2;
@@ -186,36 +235,17 @@ function drawWave(ctx, audio, box, start, end, color) {
         return;
     }
 
-    // One bar per pixel column, from the lowest to the highest sample in it.
-    const useBlocks = perPixel >= BLOCK * 2;
+    // Loudness (RMS) around each column, over the smoothing window (or just the column, when that's wider),
+    // scaled so the song's loudest moment fills the height.
+    const half = Math.max(perPixel, (settings.smooth / 1000) * sampleRate) / 2;
+    const loudest = loudestLevel(audio);
     for (let x = 0; x < box.width; x++) {
-        const from = Math.max(0, Math.floor(first + x * perPixel));
-        // Up to and including the next column's first sample, so neighbouring bars join up.
-        const to = Math.min(samples.length, Math.floor(first + (x + 1) * perPixel) + 1);
-        if (from >= to) {
+        const center = first + (x + 0.5) * perPixel;
+        if (center < 0 || center >= samples.length) {
             continue;
         }
-        let min = Infinity;
-        let max = -Infinity;
-        if (useBlocks) {
-            const lastBlock = Math.min(blockMin.length, Math.ceil(to / BLOCK));
-            for (let b = Math.floor(from / BLOCK); b < lastBlock; b++) {
-                min = Math.min(min, blockMin[b]);
-                max = Math.max(max, blockMax[b]);
-            }
-        } else {
-            for (let i = from; i < to; i++) {
-                const value = samples[i];
-                if (value < min) {
-                    min = value;
-                } else if (value > max) {
-                    max = value;
-                }
-            }
-        }
-        const y1 = mid - max * scale;
-        const y2 = mid - min * scale;
-        ctx.fillRect(box.x + x, y1, 1, Math.max(1, y2 - y1));
+        const level = Math.min(1, rms(audio, center - half, center + half) / loudest) * (box.height / 2);
+        ctx.fillRect(box.x + x, mid - level, 1, Math.max(1, level * 2));
     }
     ctx.restore();
 }
