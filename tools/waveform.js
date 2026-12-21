@@ -41,8 +41,12 @@ const BANDS = {
     mids: { range: "150 Hz – 4 kHz", filters: [["highpass", 150], ["lowpass", 4000]] },
     highs: { range: "above 4 kHz", filters: [["highpass", 4000]] }
 };
+// "Color" shows these three together, each in its own colour (bass in the wave colour), in lanes from the top.
+const LAYERED = ["highs", "mids", "bass"];
+const LANE_GAP = 2;
+const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)" };
 
-/** @type {{ band: keyof BANDS } & Record<keyof SETTINGS, number>} */
+/** @type {{ band: keyof BANDS | "color" } & Record<keyof SETTINGS, number>} */
 const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90 };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
@@ -51,7 +55,7 @@ try {
             settings[key] = saved[key];
         }
     }
-    if (!(settings.band in BANDS)) {
+    if (!(settings.band in BANDS) && settings.band !== "color") {
         settings.band = "all";
     }
 } catch {
@@ -65,7 +69,9 @@ try {
  */
 /** The open song's measured audio per frequency range, made when first shown. @type {Map<string, Promise<Audio>>} */
 let bands = new Map();
-/** What's drawn: the open song in the chosen range. @type {Audio | null} */
+/** What's drawn: the open song in the chosen range, or in each of the layered ranges. @type {{ band: string, audio: Audio }[]} */
+let layers = [];
+/** The open song (its first drawn layer: all layers share name and length). @type {Audio | null} */
 let audio = null;
 let loading = false;
 /** The part of the song the preview shows, in seconds. */
@@ -119,7 +125,8 @@ async function openFile(file) {
         }
         const whole = measure(file.name.replace(/\.[^.]+$/, ""), samples, buffer.sampleRate);
         bands = new Map([["all", Promise.resolve(whole)]]);
-        audio = await bandAudio(settings.band);
+        layers = await layersFor(settings.band);
+        audio = layers[0].audio;
         const duration = audio.duration;
         view.start = 0;
         view.end = duration;
@@ -200,6 +207,32 @@ function bandAudio(band) {
         })());
     }
     return /** @type {Promise<Audio>} */ (bands.get(band));
+}
+
+/**
+ * The layers for a Range choice: one range, or the three ranges of "Color".
+ * @param {keyof BANDS | "color"} choice
+ */
+async function layersFor(choice) {
+    const chosen = choice === "color" ? LAYERED : [choice];
+    const audios = await Promise.all(chosen.map(band => bandAudio(band)));
+    return chosen.map((band, i) => ({ band, audio: audios[i] }));
+}
+
+/**
+ * Draws every layer; several share the height in lanes, each range in its colour.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number, width: number, height: number }} box
+ * @param {string} waveColor colour of a single range, and of the bass when layered
+ */
+function drawLayers(ctx, box, start, end, waveColor, pixelRatio = 1) {
+    const gap = layers.length > 1 ? LANE_GAP * pixelRatio : 0;
+    const laneHeight = (box.height - gap * (layers.length - 1)) / layers.length;
+    layers.forEach((layer, i) => {
+        const lane = { ...box, y: box.y + i * (laneHeight + gap), height: laneHeight };
+        const color = layers.length > 1 ? BAND_COLORS[layer.band] ?? waveColor : waveColor;
+        drawWave(ctx, layer.audio, lane, start, end, color);
+    });
 }
 
 /**
@@ -364,7 +397,7 @@ function drawPreview() {
     const box = { x: pad * ratio, y: top * ratio, width: width - pad * 2 * ratio, height: settings.wave * ratio };
     ctx.fillStyle = themeColor("field");
     ctx.fillRect(0, 0, width, height);
-    drawWave(ctx, audio, box, view.start, view.end, themeColor("primary"));
+    drawLayers(ctx, box, view.start, view.end, themeColor("primary"), ratio);
     drawRuler(ctx, box, view.start, view.end, themeColor("faint"), ratio);
 
     const zoom = audio.duration / (view.end - view.start);
@@ -467,7 +500,7 @@ function renderImage() {
     ctx.fillRect(0, 0, image.width, image.height);
     ctx.fillStyle = IMAGE_COLORS.waveBack;
     ctx.fillRect(box.x, box.y, box.width, box.height);
-    drawWave(ctx, audio, box, 0, audio.duration, IMAGE_COLORS.wave);
+    drawLayers(ctx, box, 0, audio.duration, IMAGE_COLORS.wave);
     drawRuler(ctx, box, 0, audio.duration, IMAGE_COLORS.time);
     return image;
 }
@@ -502,22 +535,35 @@ function showBand() {
     for (const button of bandButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.band === settings.band));
     }
-    $("band-value").textContent = BANDS[settings.band].range;
+    const output = $("band-value");
+    output.replaceChildren();
+    if (settings.band !== "color") {
+        output.textContent = BANDS[settings.band].range;
+        return;
+    }
+    // Which colour is which range.
+    for (const band of LAYERED) {
+        const key = document.createElement("span");
+        key.className = "key";
+        key.style.setProperty("--key", BAND_COLORS[band] ?? "rgb(var(--primary))");
+        key.textContent = band[0].toUpperCase() + band.slice(1);
+        output.append(key);
+    }
 }
 showBand();
 for (const button of bandButtons) {
     button.addEventListener("click", async () => {
-        const band = /** @type {keyof BANDS} */ (button.dataset.band);
+        const band = /** @type {keyof BANDS | "color"} */ (button.dataset.band);
         settings.band = band;
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
         showBand();
         if (!audio) {
             return;
         }
-        const shown = await bandAudio(band);
+        const shown = await layersFor(band);
         // A quicker later choice wins.
         if (settings.band === band) {
-            audio = shown;
+            layers = shown;
             schedulePreview();
         }
     });
