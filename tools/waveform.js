@@ -6,6 +6,7 @@ const BLOCK = 256;
 const TICK_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 const TICK_SPACING = 60;
 const RULER_HEIGHT = 22;
+const PREVIEW_PAD = 12;
 const FONT = "ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
 // The saved image keeps the music player's light colours in both themes, so saved PNGs all look alike.
 const IMAGE_COLORS = {
@@ -75,7 +76,6 @@ function showState(state, detail = "") {
     $("empty-text").textContent = state === "error" ? detail : state === "loading" ? "" : "or click to choose one";
     $("empty-text").className = state === "error" ? "error" : "";
     canvas.hidden = state !== "none";
-    $("preview").classList.toggle("loaded", state === "none");
     for (const id of ["hint", "zoom", "fit"]) {
         $(id).hidden = state !== "none";
     }
@@ -281,9 +281,7 @@ function drawPreview() {
     if (!audio || canvas.hidden) {
         return;
     }
-    // As tall as the saved image's wave, with the ruler under it.
-    const pad = 12;
-    canvas.style.height = `${pad + settings.wave + RULER_HEIGHT}px`;
+    const pad = PREVIEW_PAD;
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
@@ -292,7 +290,9 @@ function drawPreview() {
         canvas.height = height;
     }
     const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-    const box = { x: pad * ratio, y: pad * ratio, width: width - pad * 2 * ratio, height: settings.wave * ratio };
+    // Centred when the preview's minimum height is taller than the wave and ruler.
+    const top = Math.max(pad, (canvas.clientHeight - settings.wave - RULER_HEIGHT + pad) / 2);
+    const box = { x: pad * ratio, y: top * ratio, width: width - pad * 2 * ratio, height: settings.wave * ratio };
     ctx.fillStyle = themeColor("field");
     ctx.fillRect(0, 0, width, height);
     drawWave(ctx, audio, box, view.start, view.end, themeColor("primary"));
@@ -301,6 +301,11 @@ function drawPreview() {
     const zoom = audio.duration / (view.end - view.start);
     $("zoom").textContent = zoom < 1.05 ? "" : `×${zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}`;
     fitButton.disabled = zoom < 1.0001;
+}
+
+/** The preview is as tall as the saved image's wave, with the ruler under it; the drop zone matches it. */
+function sizePreview() {
+    document.documentElement.style.setProperty("--preview-height", `${PREVIEW_PAD + settings.wave + RULER_HEIGHT}px`);
 }
 
 let frame = 0;
@@ -412,6 +417,7 @@ for (const [key, { input, format }] of Object.entries(SETTINGS)) {
     input.addEventListener("input", () => {
         apply(Number(input.value));
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        sizePreview();
         schedulePreview();
     });
     input.addEventListener("wheel", event => {
@@ -420,6 +426,8 @@ for (const [key, { input, format }] of Object.entries(SETTINGS)) {
         input.dispatchEvent(new Event("input"));
     }, { passive: false });
 }
+
+sizePreview();
 
 const pickFile = () => {
     if (!loading) {

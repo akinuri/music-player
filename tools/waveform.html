@@ -162,12 +162,12 @@
         }
 
         .preview {
+            align-self: start;
             display: flex;
             flex-direction: column;
             min-height: 0;
             overflow: hidden;
         }
-        .preview.loaded { align-self: start; }
         .preview-head {
             display: flex;
             align-items: center;
@@ -188,6 +188,8 @@
         canvas {
             display: block;
             width: 100%;
+            height: var(--preview-height, 154px);
+            min-height: 96px;
             border: 1px solid rgb(var(--bd));
             border-radius: 6px;
             touch-action: none;
@@ -202,9 +204,9 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            height: 100%;
-            min-height: 240px;
-            padding-bottom: 6%;
+            /* As tall as the waveform will be, so the panel keeps its size when a song opens. */
+            height: var(--preview-height, 154px);
+            min-height: 96px;
             border: 2px dashed rgb(var(--bd));
             border-radius: 10px;
             color: rgb(var(--soft));
@@ -213,7 +215,7 @@
         }
         .empty[hidden] { display: none; }
         .empty:hover { border-color: rgb(var(--bd-acc)); background: rgb(var(--field)); }
-        .empty svg { width: 40px; height: 40px; margin-bottom: 6px; color: rgb(var(--faint)); }
+        .empty svg { width: 28px; height: 28px; margin-bottom: 2px; color: rgb(var(--faint)); }
         .empty strong { color: rgb(var(--fg-2)); font-weight: 600; }
         .empty.loading { cursor: default; }
         .empty.loading:hover { border-color: rgb(var(--bd)); background: none; }
