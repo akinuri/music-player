@@ -26,12 +26,13 @@ const fitButton = /** @type {HTMLButtonElement} */ ($("fit"));
 /** Each setting: its slider and how its value reads. */
 const SETTINGS = {
     smooth: { input: /** @type {HTMLInputElement} */ ($("smooth")), format: value => (!value ? "Off" : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(value % 100 ? 2 : 1)} s`) },
+    contrast: { input: /** @type {HTMLInputElement} */ ($("contrast")), format: value => (value ? `${value}%` : "Off") },
     width: { input: /** @type {HTMLInputElement} */ ($("width")), format: value => `${value} px` },
     wave: { input: /** @type {HTMLInputElement} */ ($("wave")), format: value => `${value} px` }
 };
 
 /** @type {Record<keyof SETTINGS, number>} */
-const settings = { smooth: 100, width: 1600, wave: 90 };
+const settings = { smooth: 100, contrast: 0, width: 1600, wave: 90 };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
@@ -168,24 +169,32 @@ function rms(audio, from, to) {
     return Math.sqrt(sum / (to - from));
 }
 
+// Contrast's base level: this share of the song (silence aside) is quieter than it.
+const QUIET_SHARE = 0.1;
+
 /**
- * The song's loudest level at the current smoothing, checked at 2000 points (cached until either changes).
+ * The song's loudest level and its usual quiet level at the current smoothing, from 2000 points
+ * (cached until the song or the smoothing changes).
  * @param {Audio} audio
  */
-function loudestLevel(audio) {
+function songLevels(audio) {
     const { samples, sampleRate } = audio;
-    if (loudestCache.audio !== audio || loudestCache.smooth !== settings.smooth) {
+    if (levelsCache.audio !== audio || levelsCache.smooth !== settings.smooth) {
         const half = Math.max((settings.smooth / 1000) * sampleRate, samples.length / 4000) / 2;
-        let loudest = 1e-9;
+        const levels = [];
         for (let center = 0; center < samples.length; center += samples.length / 2000) {
-            loudest = Math.max(loudest, rms(audio, center - half, center + half));
+            levels.push(rms(audio, center - half, center + half));
         }
-        Object.assign(loudestCache, { audio, smooth: settings.smooth, loudest });
+        const loudest = Math.max(1e-9, ...levels);
+        // Silence (intro, gaps, the tail of a fade) would drag the quiet level to nothing.
+        const sounding = levels.filter(level => level > loudest * 0.05).sort((a, b) => a - b);
+        const quiet = sounding.length ? sounding[Math.floor(sounding.length * QUIET_SHARE)] / loudest : 0;
+        Object.assign(levelsCache, { audio, smooth: settings.smooth, loudest, quiet });
     }
-    return loudestCache.loudest;
+    return levelsCache;
 }
-/** @type {{ audio: Audio | null, smooth: number, loudest: number }} */
-const loudestCache = { audio: null, smooth: -1, loudest: 1 };
+/** @type {{ audio: Audio | null, smooth: number, loudest: number, quiet: number }} */
+const levelsCache = { audio: null, smooth: -1, loudest: 1, quiet: 0 };
 
 /**
  * Draws the waveform of `start`–`end` seconds into a box of the canvas.
@@ -236,15 +245,18 @@ function drawWave(ctx, audio, box, start, end, color) {
     }
 
     // Loudness (RMS) around each column, over the smoothing window (or just the column, when that's wider),
-    // scaled so the song's loudest moment fills the height.
+    // scaled so the song's loudest moment fills the height. Contrast moves the base line up towards the song's
+    // usual quiet level, so the height goes to the differences instead of a block that's always there.
     const half = Math.max(perPixel, (settings.smooth / 1000) * sampleRate) / 2;
-    const loudest = loudestLevel(audio);
+    const { loudest, quiet } = songLevels(audio);
+    const base = quiet * (settings.contrast / 100);
     for (let x = 0; x < box.width; x++) {
         const center = first + (x + 0.5) * perPixel;
         if (center < 0 || center >= samples.length) {
             continue;
         }
-        const level = Math.min(1, rms(audio, center - half, center + half) / loudest) * (box.height / 2);
+        const relative = rms(audio, center - half, center + half) / loudest;
+        const level = Math.min(1, Math.max(0, (relative - base) / (1 - base))) * (box.height / 2);
         ctx.fillRect(box.x + x, mid - level, 1, Math.max(1, level * 2));
     }
     ctx.restore();
