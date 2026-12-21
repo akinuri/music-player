@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Waveform</title>
+    <script>
+        // Same theme as the music player (its saved choice, else the system's).
+        (function () {
+            var preference = "system";
+            try { preference = localStorage.getItem("theme") || "system"; } catch (error) {}
+            var dark = preference === "dark" || (preference !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.classList.toggle("dark", dark);
+        })();
+    </script>
+    <style>
+        /* Colours from the music player's palette (src/styles.css). */
+        :root {
+            color-scheme: light;
+            --page: 233 238 238;
+            --surface: 255 255 255;
+            --head: 245 248 247;
+            --field: 247 250 249;
+            --tint: 237 245 241;
+            --primary: 49 94 85;
+            --primary-dark: 40 79 72;
+            --danger: 140 74 54;
+            --fg: 32 44 53;
+            --fg-2: 39 59 68;
+            --soft: 93 112 121;
+            --faint: 138 153 158;
+            --bd: 214 224 223;
+            --bd-in: 190 203 208;
+            --bd-acc: 171 200 187;
+        }
+        :root.dark {
+            color-scheme: dark;
+            --page: 15 21 23;
+            --surface: 23 32 35;
+            --head: 28 40 43;
+            --field: 28 40 43;
+            --tint: 34 51 47;
+            --primary: 63 138 118;
+            --primary-dark: 47 107 92;
+            --danger: 224 138 108;
+            --fg: 230 238 235;
+            --fg-2: 211 223 219;
+            --soft: 157 176 170;
+            --faint: 122 142 136;
+            --bd: 42 58 60;
+            --bd-in: 58 78 80;
+            --bd-acc: 63 107 93;
+        }
+
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            padding: 12px;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 12px;
+            background: rgb(var(--page));
+            color: rgb(var(--fg));
+            font: 14px/1.4 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        svg { flex-shrink: 0; }
+        .panel {
+            border: 1px solid rgb(var(--bd));
+            border-radius: 12px;
+            background: rgb(var(--surface));
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+        }
+
+        /* Top bar */
+        header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 8px 8px 14px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            color: rgb(var(--fg-2));
+        }
+        .brand svg { width: 20px; height: 20px; color: rgb(var(--primary)); }
+        .file {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgb(var(--tint));
+            color: rgb(var(--fg-2));
+        }
+        .file[hidden] { display: none; }
+        .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .file-duration { color: rgb(var(--soft)); font-variant-numeric: tabular-nums; }
+        .spacer { flex: 1; }
+        button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 14px;
+            border: 1px solid rgb(var(--bd-in));
+            border-radius: 6px;
+            background: rgb(var(--surface));
+            color: rgb(var(--fg-2));
+            font: inherit;
+            font-weight: 500;
+            user-select: none;
+        }
+        button:hover { background: rgb(var(--head)); }
+        button svg { width: 16px; height: 16px; }
+        button.primary {
+            border-color: rgb(var(--primary-dark));
+            background: rgb(var(--primary));
+            color: #fff;
+        }
+        button.primary:hover { background: rgb(var(--primary-dark)); }
+        button:disabled { opacity: 0.4; pointer-events: none; }
+
+        /* Settings + preview */
+        main {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 12px;
+            min-height: 0;
+        }
+        .settings {
+            align-self: start;
+            padding: 14px 16px 6px;
+        }
+        h2 {
+            margin: 0 0 10px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: rgb(var(--faint));
+        }
+        .setting { padding-bottom: 14px; user-select: none; }
+        .setting-head {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            color: rgb(var(--fg-2));
+        }
+        .setting output { color: rgb(var(--soft)); font-variant-numeric: tabular-nums; }
+        input[type="range"] {
+            width: 100%;
+            margin: 0;
+            padding: 6px 0;
+            accent-color: rgb(var(--primary));
+        }
+
+        .preview {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .preview.loaded { align-self: start; }
+        .preview-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 28px;
+            padding: 10px 10px 0 16px;
+        }
+        .preview-head h2 { margin: 0; }
+        .hint, .zoom { color: rgb(var(--faint)); font-size: 12px; font-variant-numeric: tabular-nums; }
+        .zoom { min-width: 48px; text-align: right; }
+        button.small { height: 28px; padding: 0 10px; font-size: 13px; }
+        .viewer {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            margin: 10px 16px 16px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            border: 1px solid rgb(var(--bd));
+            border-radius: 6px;
+            touch-action: none;
+        }
+        canvas[hidden] { display: none; }
+        .preview-head [hidden] { visibility: hidden; display: inline-flex; }
+
+        /* Empty, loading and error state */
+        .empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 100%;
+            min-height: 240px;
+            padding-bottom: 6%;
+            border: 2px dashed rgb(var(--bd));
+            border-radius: 10px;
+            color: rgb(var(--soft));
+            text-align: center;
+            cursor: pointer;
+        }
+        .empty[hidden] { display: none; }
+        .empty:hover { border-color: rgb(var(--bd-acc)); background: rgb(var(--field)); }
+        .empty svg { width: 40px; height: 40px; margin-bottom: 6px; color: rgb(var(--faint)); }
+        .empty strong { color: rgb(var(--fg-2)); font-weight: 600; }
+        .empty.loading { cursor: default; }
+        .empty.loading:hover { border-color: rgb(var(--bd)); background: none; }
+        .empty.loading svg { animation: spin 0.9s linear infinite; }
+        .empty .error { color: rgb(var(--danger)); }
+        @keyframes spin { to { rotate: 360deg; } }
+
+        /* Shown while a file is dragged over the page */
+        .drop {
+            position: fixed;
+            inset: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 4%;
+            border: 2px dashed rgb(var(--primary));
+            border-radius: 12px;
+            background: rgb(var(--surface) / 0.85);
+            backdrop-filter: blur(3px);
+            color: rgb(var(--primary));
+            font-size: 18px;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 120ms;
+        }
+        body.dragging .drop { opacity: 1; }
+    </style>
+</head>
+<body>
+    <svg width="0" height="0" style="position: absolute">
+        <symbol id="icon-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10v4M7 6v12M11 9v6M15 4v16M19 8v8"/></symbol>
+        <symbol id="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-7.5l-2-3H4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1Z"/></symbol>
+        <symbol id="icon-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+        <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+        <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+    </svg>
+
+    <header class="panel">
+        <div class="brand"><svg><use href="#icon-wave"/></svg>Waveform</div>
+        <div id="file" class="file" hidden>
+            <span id="file-name" class="file-name"></span>
+            <span id="file-duration" class="file-duration"></span>
+        </div>
+        <span class="spacer"></span>
+        <button id="open" type="button"><svg><use href="#icon-open"/></svg>Open audio…</button>
+        <button id="save" type="button" class="primary" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
+        <input id="file-input" type="file" accept="audio/*" hidden>
+    </header>
+
+    <main>
+        <section class="panel settings">
+            <h2>Saved image</h2>
+            <label class="setting">
+                <span class="setting-head">Image width <output id="width-value"></output></span>
+                <input id="width" type="range" min="800" max="8000" step="100">
+            </label>
+            <label class="setting">
+                <span class="setting-head">Wave height <output id="wave-value"></output></span>
+                <input id="wave" type="range" min="30" max="400" step="10">
+            </label>
+        </section>
+
+        <section id="preview" class="panel preview">
+            <div class="preview-head">
+                <h2>Preview</h2>
+                <span class="spacer"></span>
+                <span id="hint" class="hint" hidden>Scroll to zoom · drag to move · double-click to fit</span>
+                <span id="zoom" class="zoom" hidden></span>
+                <button id="fit" type="button" class="small" disabled hidden>Fit</button>
+            </div>
+            <div class="viewer">
+                <div id="empty" class="empty">
+                    <svg id="empty-icon"><use href="#icon-music"/></svg>
+                    <strong id="empty-title">Drop an audio file here</strong>
+                    <span id="empty-text">or click to choose one</span>
+                </div>
+                <canvas id="canvas" hidden></canvas>
+            </div>
+        </section>
+    </main>
+
+    <div class="drop">Drop to open</div>
+
+    <script type="module" src="./waveform.js"></script>
+</body>
+</html>
