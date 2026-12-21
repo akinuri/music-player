@@ -55,6 +55,10 @@ Get-ChildItem HKCU:\Software\Classes | Where-Object { $_.PSChildName -like "Chro
 }
 ```
 
+### Window title stuck on "Music player" (open)
+
+In the installed Chrome app, the title bar always shows "Music player", while the tab shows the playing song. Not the app: `document.title` in the app window's console is correct, and even setting `document.title = "hello"` (or a title starting with "Music player") there doesn't change the title bar. A plain `chrome --app=` window does follow `document.title`. Ruled out: `<meta name="application-title">`, restarting and reinstalling the app. Edge's installed app does the same, so it's Chromium (or this Windows build), not Chrome alone.
+
 ## Tests
 
 Tests use `node:test` + `node:assert/strict` and import directly from `src/` (no build needed). Browser APIs are stubbed per test by temporarily replacing globals (e.g. `globalThis.Audio`, `URL.createObjectURL`) and restoring them in `finally`. Logic worth testing should live in the pure modules rather than `app.js`, which has no tests.
