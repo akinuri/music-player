@@ -100,7 +100,10 @@ function showState(state, detail = "") {
     $("empty-text").textContent = state === "error" ? detail : state === "loading" ? "" : "or click to choose one";
     $("empty-text").className = state === "error" ? "error" : "";
     canvas.hidden = state !== "none";
-    for (const id of ["hint", "zoom", "fit"]) {
+    if (state !== "none") {
+        $("playhead").hidden = true;
+    }
+    for (const id of ["play", "time", "hint", "zoom", "fit"]) {
         $(id).hidden = state !== "none";
     }
 }
@@ -134,6 +137,9 @@ async function openFile(file) {
         $("file-duration").textContent = clock(duration);
         $("file").hidden = false;
         $("file").title = file.name;
+        player.pause();
+        URL.revokeObjectURL(player.src);
+        player.src = URL.createObjectURL(file);
         showState("none");
         saveButton.disabled = false;
         drawPreview();
@@ -400,10 +406,76 @@ function drawPreview() {
     drawLayers(ctx, box, view.start, view.end, themeColor("primary"), ratio);
     drawRuler(ctx, box, view.start, view.end, themeColor("faint"), ratio);
 
+    previewBox = { x: pad, y: top, width: canvas.clientWidth - pad * 2, height: settings.wave };
+    showPlayhead();
+
     const zoom = audio.duration / (view.end - view.start);
     $("zoom").textContent = zoom < 1.05 ? "" : `×${zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}`;
     fitButton.disabled = zoom < 1.0001;
 }
+
+// Playback: one audio element for the open song; a line on the preview follows it.
+const player = new Audio();
+const playButton = /** @type {HTMLButtonElement} */ ($("play"));
+const playhead = $("playhead");
+/** Where the preview draws the wave, in CSS pixels. */
+let previewBox = { x: 0, y: 0, width: 0, height: 0 };
+let playFrame = 0;
+
+/** Time readout and playhead line; while playing, the view pages along when the line leaves it. */
+function showPlayhead() {
+    if (!audio) {
+        return;
+    }
+    const time = player.currentTime;
+    $("time").textContent = `${clock(time)} / ${clock(audio.duration)}`;
+    const span = view.end - view.start;
+    if (!player.paused && (time < view.start || time > view.end) && span < audio.duration) {
+        setView(time - span * 0.05, span);
+        return;
+    }
+    const visible = !canvas.hidden && time >= view.start && time <= view.end;
+    playhead.hidden = !visible;
+    if (visible) {
+        // The line sits in the preview's frame, so it's offset by the canvas border.
+        const left = canvas.offsetLeft + canvas.clientLeft;
+        const top = canvas.offsetTop + canvas.clientTop;
+        playhead.style.left = `${left + previewBox.x + ((time - view.start) / span) * previewBox.width}px`;
+        playhead.style.top = `${top + previewBox.y}px`;
+        playhead.style.height = `${previewBox.height}px`;
+    }
+}
+
+function followPlayback() {
+    showPlayhead();
+    if (!player.paused) {
+        playFrame = requestAnimationFrame(followPlayback);
+    }
+}
+
+function togglePlay() {
+    if (!audio) {
+        return;
+    }
+    if (player.paused) {
+        player.play().catch(() => {});
+    } else {
+        player.pause();
+    }
+}
+
+function showPlayState() {
+    const playing = !player.paused;
+    playButton.firstElementChild?.firstElementChild?.setAttribute("href", playing ? "#icon-pause" : "#icon-play");
+    playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
+    cancelAnimationFrame(playFrame);
+    followPlayback();
+}
+
+player.addEventListener("play", showPlayState);
+player.addEventListener("pause", showPlayState);
+player.addEventListener("seeked", showPlayhead);
+playButton.addEventListener("click", togglePlay);
 
 /** The preview is as tall as the saved image's wave, with the ruler under it; the drop zone matches it. */
 function sizePreview() {
@@ -473,7 +545,12 @@ canvas.addEventListener("pointermove", event => {
     const seconds = ((event.clientX - drag.x) / (canvas.clientWidth - 24)) * span;
     setView(drag.start - seconds, span);
 });
-canvas.addEventListener("pointerup", () => {
+canvas.addEventListener("pointerup", event => {
+    // A click that didn't drag moves the playback position there.
+    if (drag && audio && Math.abs(event.clientX - drag.x) < 4) {
+        player.currentTime = view.start + fractionAt(event.clientX) * (view.end - view.start);
+        showPlayhead();
+    }
     drag = null;
 });
 canvas.addEventListener("dblclick", fit);
@@ -481,6 +558,11 @@ fitButton.addEventListener("click", fit);
 document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
         fit();
+    }
+    // Space plays and pauses, except where it already presses a focused button.
+    if (event.key === " " && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        togglePlay();
     }
 });
 new ResizeObserver(schedulePreview).observe(canvas);
