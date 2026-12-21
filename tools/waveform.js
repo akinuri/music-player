@@ -31,24 +31,41 @@ const SETTINGS = {
     wave: { input: /** @type {HTMLInputElement} */ ($("wave")), format: value => `${value} px` }
 };
 
-/** @type {Record<keyof SETTINGS, number>} */
-const settings = { smooth: 100, contrast: 0, width: 1600, wave: 90 };
+/**
+ * Frequency ranges: each is drawn from the song filtered to it (two filters of a type in a row, for a steeper edge).
+ * @type {Record<string, { range: string, filters: [BiquadFilterType, number][] }>}
+ */
+const BANDS = {
+    all: { range: "", filters: [] },
+    bass: { range: "below 150 Hz", filters: [["lowpass", 150]] },
+    mids: { range: "150 Hz – 4 kHz", filters: [["highpass", 150], ["lowpass", 4000]] },
+    highs: { range: "above 4 kHz", filters: [["highpass", 4000]] }
+};
+
+/** @type {{ band: keyof BANDS } & Record<keyof SETTINGS, number>} */
+const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90 };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
-        if (typeof saved[key] === "number") {
+        if (typeof saved[key] === typeof settings[key]) {
             settings[key] = saved[key];
         }
+    }
+    if (!(settings.band in BANDS)) {
+        settings.band = "all";
     }
 } catch {
     // Unreadable settings: keep the defaults.
 }
 
 /**
+ * The song, or the song filtered to one frequency range, measured for drawing.
  * @typedef {{ name: string, samples: Float32Array, sampleRate: number, duration: number, peak: number,
  *     squares: Float64Array }} Audio
  */
-/** @type {Audio | null} */
+/** The open song's measured audio per frequency range, made when first shown. @type {Map<string, Promise<Audio>>} */
+let bands = new Map();
+/** What's drawn: the open song in the chosen range. @type {Audio | null} */
 let audio = null;
 let loading = false;
 /** The part of the song the preview shows, in seconds. */
@@ -100,29 +117,10 @@ async function openFile(file) {
                 samples[i] += data[i] / buffer.numberOfChannels;
             }
         }
-        const blocks = Math.ceil(samples.length / BLOCK);
-        // Running total of squared samples at each block start, for the loudness (RMS) of any stretch.
-        const squares = new Float64Array(blocks + 1);
-        let peak = 0;
-        for (let b = 0; b < blocks; b++) {
-            let min = 0;
-            let max = 0;
-            let sum = 0;
-            const end = Math.min(samples.length, (b + 1) * BLOCK);
-            for (let i = b * BLOCK; i < end; i++) {
-                const value = samples[i];
-                sum += value * value;
-                if (value < min) {
-                    min = value;
-                } else if (value > max) {
-                    max = value;
-                }
-            }
-            squares[b + 1] = squares[b] + sum;
-            peak = Math.max(peak, max, -min);
-        }
-        const duration = samples.length / buffer.sampleRate;
-        audio = { name: file.name.replace(/\.[^.]+$/, ""), samples, sampleRate: buffer.sampleRate, duration, peak: peak || 1, squares };
+        const whole = measure(file.name.replace(/\.[^.]+$/, ""), samples, buffer.sampleRate);
+        bands = new Map([["all", Promise.resolve(whole)]]);
+        audio = await bandAudio(settings.band);
+        const duration = audio.duration;
         view.start = 0;
         view.end = duration;
         $("file-name").textContent = audio.name;
@@ -143,6 +141,65 @@ async function openFile(file) {
     } finally {
         loading = false;
     }
+}
+
+/**
+ * Measures samples for drawing: the overall peak, and a running total of squared samples at each block start,
+ * for the loudness (RMS) of any stretch.
+ * @returns {Audio}
+ */
+function measure(name, samples, sampleRate) {
+    const blocks = Math.ceil(samples.length / BLOCK);
+    const squares = new Float64Array(blocks + 1);
+    let peak = 0;
+    for (let b = 0; b < blocks; b++) {
+        let sum = 0;
+        const end = Math.min(samples.length, (b + 1) * BLOCK);
+        for (let i = b * BLOCK; i < end; i++) {
+            const value = samples[i];
+            sum += value * value;
+            if (Math.abs(value) > peak) {
+                peak = Math.abs(value);
+            }
+        }
+        squares[b + 1] = squares[b] + sum;
+    }
+    return { name, samples, sampleRate, duration: samples.length / sampleRate, peak: peak || 1, squares };
+}
+
+/**
+ * The open song in a frequency range: filtered by the browser the first time, then kept.
+ * @param {keyof BANDS} band
+ * @returns {Promise<Audio>}
+ */
+function bandAudio(band) {
+    if (!bands.has(band)) {
+        bands.set(band, (async () => {
+            const whole = await /** @type {Promise<Audio>} */ (bands.get("all"));
+            const { samples, sampleRate } = whole;
+            const context = new OfflineAudioContext(1, samples.length, sampleRate);
+            const buffer = context.createBuffer(1, samples.length, sampleRate);
+            buffer.copyToChannel(samples, 0);
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            /** @type {AudioNode} */
+            let node = source;
+            for (const [type, frequency] of BANDS[band].filters) {
+                for (let i = 0; i < 2; i++) {
+                    const filter = context.createBiquadFilter();
+                    filter.type = type;
+                    filter.frequency.value = frequency;
+                    node.connect(filter);
+                    node = filter;
+                }
+            }
+            node.connect(context.destination);
+            source.start();
+            const rendered = await context.startRendering();
+            return measure(whole.name, rendered.getChannelData(0), sampleRate);
+        })());
+    }
+    return /** @type {Promise<Audio>} */ (bands.get(band));
 }
 
 /**
@@ -437,6 +494,33 @@ for (const [key, { input, format }] of Object.entries(SETTINGS)) {
         input.value = String(Number(input.value) + (event.deltaY < 0 ? step : -step));
         input.dispatchEvent(new Event("input"));
     }, { passive: false });
+}
+
+// Frequency range: one pressed button; the range in Hz reads on the right.
+const bandButtons = [...document.querySelectorAll("[data-band]")];
+function showBand() {
+    for (const button of bandButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.band === settings.band));
+    }
+    $("band-value").textContent = BANDS[settings.band].range;
+}
+showBand();
+for (const button of bandButtons) {
+    button.addEventListener("click", async () => {
+        const band = /** @type {keyof BANDS} */ (button.dataset.band);
+        settings.band = band;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        showBand();
+        if (!audio) {
+            return;
+        }
+        const shown = await bandAudio(band);
+        // A quicker later choice wins.
+        if (settings.band === band) {
+            audio = shown;
+            schedulePreview();
+        }
+    });
 }
 
 sizePreview();

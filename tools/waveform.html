@@ -22,6 +22,7 @@
             --head: 245 248 247;
             --field: 247 250 249;
             --tint: 237 245 241;
+            --accent-soft: 211 230 220;
             --primary: 49 94 85;
             --primary-dark: 40 79 72;
             --danger: 140 74 54;
@@ -40,6 +41,7 @@
             --head: 28 40 43;
             --field: 28 40 43;
             --tint: 34 51 47;
+            --accent-soft: 42 77 66;
             --primary: 63 138 118;
             --primary-dark: 47 107 92;
             --danger: 224 138 108;
@@ -178,6 +180,24 @@
         .preview-head h2 { margin: 0; }
         .hint, .zoom { color: rgb(var(--faint)); font-size: 12px; font-variant-numeric: tabular-nums; }
         .zoom { min-width: 48px; text-align: right; }
+        .segmented {
+            display: flex;
+            margin-top: 6px;
+            border: 1px solid rgb(var(--bd-in));
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .segmented button {
+            flex: 1;
+            justify-content: center;
+            height: 30px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            font-size: 13px;
+        }
+        .segmented button + button { border-left: 1px solid rgb(var(--bd-in)); }
+        .segmented button[aria-pressed="true"] { background: rgb(var(--accent-soft)); color: rgb(var(--fg)); }
         button.small { height: 28px; padding: 0 10px; font-size: 13px; }
         .viewer {
             position: relative;
@@ -269,6 +289,15 @@
     <main>
         <section class="panel settings">
             <h2>Waveform</h2>
+            <div class="setting">
+                <span class="setting-head">Range <output id="band-value"></output></span>
+                <div class="segmented">
+                    <button type="button" data-band="all">All</button>
+                    <button type="button" data-band="bass">Bass</button>
+                    <button type="button" data-band="mids">Mids</button>
+                    <button type="button" data-band="highs">Highs</button>
+                </div>
+            </div>
             <label class="setting">
                 <span class="setting-head">Smoothing <output id="smooth-value"></output></span>
                 <input id="smooth" type="range" min="0" max="5000" step="50">
