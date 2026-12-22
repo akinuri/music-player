@@ -250,6 +250,9 @@
         .zoom { min-width: 48px; text-align: right; }
         .time { min-width: 90px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
         button.icon { width: 28px; justify-content: center; padding: 0; }
+        .volume { display: flex; align-items: center; gap: 6px; }
+        .volume input { width: 90px; }
+        .volume-value { min-width: 36px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
         .selection { color: rgb(var(--primary)); font-size: 13px; font-variant-numeric: tabular-nums; }
 
         /* Text strip: lines of lyrics, lined up with the waveform under it */
@@ -400,6 +403,8 @@
         <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
         <symbol id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
         <symbol id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+        <symbol id="icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+        <symbol id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></symbol>
         <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
         <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
     </svg>
@@ -454,6 +459,11 @@
                 <h2>Preview</h2>
                 <button id="play" type="button" class="small icon" aria-label="Play" hidden><svg><use href="#icon-play"/></svg></button>
                 <span id="time" class="time" hidden></span>
+                <div id="volume-control" class="volume" hidden>
+                    <button id="mute" type="button" class="small icon" aria-label="Mute" title="Mute"><svg><use href="#icon-volume"/></svg></button>
+                    <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
+                    <span id="volume-value" class="volume-value">100%</span>
+                </div>
                 <span id="selection" class="selection"></span>
                 <span class="spacer"></span>
                 <span id="hint" class="hint" hidden>Click to jump there · scroll to zoom · drag to move · double-click to fit</span>

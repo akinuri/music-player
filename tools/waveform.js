@@ -109,7 +109,7 @@ function showState(state, detail = "") {
     if (state !== "none") {
         $("playhead").hidden = true;
     }
-    for (const id of ["play", "time", "hint", "zoom", "fit"]) {
+    for (const id of ["play", "time", "volume-control", "hint", "zoom", "fit"]) {
         $(id).hidden = state !== "none";
     }
 }
@@ -483,6 +483,44 @@ $("export-lrc").addEventListener("click", () => {
     link.download = `${audio.name}.lrc`;
     link.click();
     URL.revokeObjectURL(link.href);
+});
+
+// Volume, like the music player's: the button mutes and unmutes, the wheel moves the slider in steps of 5.
+const volumeInput = /** @type {HTMLInputElement} */ ($("volume"));
+function showVolume() {
+    const level = player.muted ? 0 : Math.round(player.volume * 100);
+    volumeInput.value = String(level);
+    $("volume-value").textContent = `${level}%`;
+    const label = level === 0 ? "Unmute" : "Mute";
+    $("mute").title = label;
+    $("mute").setAttribute("aria-label", label);
+    $("mute").querySelector("use")?.setAttribute("href", level === 0 ? "#icon-muted" : "#icon-volume");
+}
+/** @param {number} level 0–100 */
+function setVolume(level) {
+    player.muted = level === 0;
+    if (level > 0) {
+        player.volume = level / 100;
+    }
+}
+player.addEventListener("volumechange", showVolume);
+volumeInput.addEventListener("input", () => setVolume(Number(volumeInput.value)));
+volumeInput.addEventListener("wheel", event => {
+    event.preventDefault();
+    const STEP = 5;
+    const current = player.muted ? 0 : Math.round(player.volume * 100);
+    const next = event.deltaY < 0 ? Math.floor(current / STEP) * STEP + STEP : Math.ceil(current / STEP) * STEP - STEP;
+    setVolume(Math.min(100, Math.max(0, next)));
+}, { passive: false });
+$("mute").addEventListener("click", () => {
+    if (player.muted || player.volume === 0) {
+        player.muted = false;
+        if (player.volume === 0) {
+            player.volume = 0.5;
+        }
+    } else {
+        player.muted = true;
+    }
 });
 
 /** Time readout and playhead line; while playing, the view pages along when the line leaves it. */
