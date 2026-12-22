@@ -1,0 +1,560 @@
+// Timed lines of text for writing lyrics, on a strip under the waveform and in a list: drag on empty strip space to add
+// a line, drag a line to move it, drag its ends to change its start or end, type its text in the list (double-click it on
+// the strip, or press Enter, to go there), Delete to remove it, Ctrl+Z / Ctrl+Shift+Z to undo / redo.
+// Lines never overlap.
+
+/** Shortest line, in seconds. */
+const MIN_LENGTH = 0.1;
+/** Length of a line added by double-clicking empty space, in seconds (less when the next line is closer). */
+const DEFAULT_LENGTH = 3;
+/** Grab area at each end of a line, in pixels. */
+const EDGE = 8;
+/** Movement before a press counts as a drag, in pixels. */
+const DRAG_THRESHOLD = 3;
+
+/** @typedef {{ start: number, end: number, text: string }} Line */
+
+/**
+ * @param {{
+ *     element: HTMLElement,
+ *     list: HTMLElement,
+ *     formatTime: (time: number) => string,
+ *     timeToX: (time: number) => number,
+ *     xToTime: (x: number) => number,
+ *     duration: () => number,
+ *     onSeek: (time: number) => void,
+ *     onSelect: (line: Line | null) => void,
+ *     onChange: (lines: Line[]) => void
+ * }} options Positions are in pixels from the strip's inner left edge.
+ */
+export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onSelect, onChange }) {
+    /** @type {Line[]} sorted by start */
+    let lines = [];
+    /** @type {Line | null} */
+    let selected = null;
+    /** @type {Line | null} */
+    let editing = null;
+    /** @type {Line | null} */
+    let active = null;
+    /** @type {string[]} */
+    let undoStack = [];
+    /** @type {string[]} */
+    let redoStack = [];
+    /** @type {Map<Line, HTMLElement>} on the strip */
+    const views = new Map();
+    /** @type {Map<Line, { element: HTMLElement, start: HTMLInputElement, end: HTMLInputElement, text: HTMLInputElement }>} in the list */
+    const rows = new Map();
+    /** @type {Line | null} the selected line last scrolled into view in the list */
+    let shownSelected = null;
+    /** @type {Line | null} the playing line last scrolled to in the list */
+    let shownActive = null;
+    const hint = document.createElement("span");
+    hint.className = "track-hint";
+    hint.textContent = "Drag here to add a line of text";
+
+    /** Call before a change, so it can be undone. */
+    function remember() {
+        undoStack.push(JSON.stringify(lines));
+        redoStack = [];
+    }
+
+    /** @param {Line} line */
+    function remove(line) {
+        remember();
+        lines = lines.filter(other => other !== line);
+        if (selected === line) {
+            selected = null;
+        }
+        changed();
+    }
+
+    function changed() {
+        lines.sort((a, b) => a.start - b.start);
+        render();
+    }
+
+    /**
+     * The free time around a line, from the end of the line before it to the start of the line after it.
+     * For a line being drawn, `at` is where the drag began.
+     * @param {Line} line
+     */
+    function room(line, at = line.start, until = line.end) {
+        let from = 0;
+        let to = duration();
+        for (const other of lines) {
+            if (other === line) {
+                continue;
+            }
+            if (other.end <= at) {
+                from = Math.max(from, other.end);
+            } else if (other.start >= until) {
+                to = Math.min(to, other.start);
+            }
+        }
+        return { from, to };
+    }
+
+    function render() {
+        for (const [line, view] of views) {
+            if (!lines.includes(line)) {
+                view.remove();
+                views.delete(line);
+            }
+        }
+        for (const line of lines) {
+            let view = views.get(line);
+            if (!view) {
+                view = document.createElement("div");
+                view.className = "line";
+                views.set(line, view);
+                element.append(view);
+            }
+            const left = timeToX(line.start);
+            view.style.left = `${left}px`;
+            view.style.width = `${Math.max(2, timeToX(line.end) - left)}px`;
+            view.classList.toggle("selected", line === selected);
+            view.classList.toggle("active", line === active);
+            if (line !== editing) {
+                view.textContent = line.text;
+                view.title = line.text;
+            }
+        }
+        hint.hidden = lines.length > 0;
+        if (!hint.isConnected) {
+            element.append(hint);
+        }
+        renderList();
+        onSelect(selected);
+        onChange(lines);
+    }
+
+    function renderList() {
+        for (const [line, row] of rows) {
+            if (!lines.includes(line)) {
+                row.element.remove();
+                rows.delete(line);
+            }
+        }
+        lines.forEach((line, i) => {
+            let row = rows.get(line);
+            if (!row) {
+                row = makeRow(line);
+                rows.set(line, row);
+            }
+            // Only rows out of order move: moving the row being typed in would take the focus away.
+            if (list.children[i] !== row.element) {
+                list.insertBefore(row.element, list.children[i] ?? null);
+            }
+            row.element.classList.toggle("selected", line === selected);
+            row.element.classList.toggle("active", line === active);
+            // A field being typed in keeps what's typed.
+            for (const [input, value] of [[row.start, formatTime(line.start)], [row.end, formatTime(line.end)], [row.text, line.text]]) {
+                if (input !== document.activeElement && input.value !== value) {
+                    input.value = value;
+                }
+            }
+        });
+        // A newly selected line is brought into sight. The playing line is kept a third of the way down, so the lines
+        // coming up show, unless a field in the list is being typed in.
+        if (selected && selected !== shownSelected) {
+            rows.get(selected)?.element.scrollIntoView({ block: "nearest" });
+        }
+        shownSelected = selected;
+        if (active && active !== shownActive && !list.contains(document.activeElement)) {
+            const row = rows.get(active)?.element;
+            if (row) {
+                const top = list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+                list.scrollTo({ top: top - list.clientHeight / 3, behavior: "smooth" });
+            }
+        }
+        shownActive = active;
+    }
+
+    /** "1:05.25", "65.25" or "1:05" in seconds, or NaN. @param {string} value */
+    function parseTime(value) {
+        const match = value.trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d*)?)$/);
+        return match ? Number(match[1] ?? 0) * 60 + Number(match[2].replace(",", ".")) : NaN;
+    }
+
+    /**
+     * Sets a line's start or end, kept clear of its neighbours and at least the shortest length.
+     * @param {Line} line @param {"start" | "end"} edge
+     */
+    function setEdge(line, edge, time) {
+        const { from, to } = room(line);
+        const value = edge === "start"
+            ? Math.min(line.end - MIN_LENGTH, Math.max(from, time))
+            : Math.max(line.start + MIN_LENGTH, Math.min(to, time));
+        if (Math.abs(value - line[edge]) < 1e-6) {
+            return false;
+        }
+        remember();
+        line[edge] = value;
+        changed();
+        return true;
+    }
+
+    /**
+     * A list row: the line's start and end, and its text, all editable. Clicking the row elsewhere selects the
+     * line and plays from its start.
+     * @param {Line} line
+     */
+    function makeRow(line) {
+        const element = document.createElement("li");
+        element.className = "row";
+        const field = (className, placeholder) => {
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = className;
+            input.spellcheck = false;
+            input.placeholder = placeholder;
+            return input;
+        };
+        const startInput = field("row-time", "Start");
+        const endInput = field("row-time", "End");
+        const textInput = field("row-text", "Text");
+        const dash = document.createElement("span");
+        dash.className = "row-dash";
+        dash.textContent = "–";
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "small icon row-delete";
+        deleteButton.title = "Delete";
+        deleteButton.setAttribute("aria-label", "Delete");
+        deleteButton.innerHTML = `<svg><use href="#icon-trash"/></svg>`;
+        deleteButton.addEventListener("click", event => {
+            event.stopPropagation();
+            remove(line);
+        });
+        element.append(startInput, dash, endInput, textInput, deleteButton);
+
+        element.addEventListener("click", event => {
+            if (!(event.target instanceof HTMLInputElement)) {
+                selected = line;
+                onSeek(line.start);
+                render();
+            }
+        });
+        for (const input of [startInput, endInput, textInput]) {
+            input.addEventListener("focus", () => {
+                if (selected !== line) {
+                    selected = line;
+                    render();
+                }
+            });
+            // Typing stays in the field: Space, Delete and Esc mustn't reach the page's shortcuts.
+            input.addEventListener("keydown", event => event.stopPropagation());
+        }
+
+        // Times: typed and confirmed with Enter or by leaving the field; Esc or something that isn't a time puts the
+        // old value back. Up/Down and the wheel nudge by 0.01 s (with Shift: 0.1 s).
+        for (const [input, edge] of /** @type {[HTMLInputElement, "start" | "end"][]} */ ([[startInput, "start"], [endInput, "end"]])) {
+            const commit = () => {
+                const time = parseTime(input.value);
+                if (Number.isFinite(time)) {
+                    setEdge(line, edge, time);
+                }
+                input.value = formatTime(line[edge]);
+            };
+            const nudge = (event, direction) => {
+                event.preventDefault();
+                const time = parseTime(input.value);
+                setEdge(line, edge, (Number.isFinite(time) ? time : line[edge]) + direction * (event.shiftKey ? 0.1 : 0.01));
+                input.value = formatTime(line[edge]);
+            };
+            input.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    commit();
+                    input.select();
+                } else if (event.key === "Escape") {
+                    input.value = formatTime(line[edge]);
+                    input.blur();
+                } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    nudge(event, event.key === "ArrowUp" ? 1 : -1);
+                }
+            });
+            input.addEventListener("blur", commit);
+            input.addEventListener("wheel", event => {
+                if (input === document.activeElement) {
+                    nudge(event, event.deltaY < 0 ? 1 : -1);
+                }
+            }, { passive: false });
+        }
+
+        // Text: applied as it's typed, undone in one step. Enter or Down goes to the next line's text, Up to the one
+        // before; Esc puts back what it was.
+        let before = "";
+        let typedFrom = "";
+        textInput.addEventListener("focus", () => {
+            editing = line;
+            before = JSON.stringify(lines);
+            typedFrom = line.text;
+        });
+        textInput.addEventListener("input", () => {
+            line.text = textInput.value;
+            render();
+        });
+        textInput.addEventListener("blur", () => {
+            editing = null;
+            line.text = textInput.value.trim();
+            if (line.text !== typedFrom) {
+                undoStack.push(before);
+                redoStack = [];
+            }
+            render();
+        });
+        textInput.addEventListener("keydown", event => {
+            const index = lines.indexOf(line);
+            if (event.key === "Enter" || event.key === "ArrowDown") {
+                event.preventDefault();
+                focusRow(lines[index + 1]) || (event.key === "Enter" && textInput.blur());
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                focusRow(lines[index - 1]);
+            } else if (event.key === "Escape") {
+                textInput.value = typedFrom;
+                line.text = typedFrom;
+                textInput.blur();
+            }
+        });
+        return { element, start: startInput, end: endInput, text: textInput };
+    }
+
+    /** Puts the cursor at the end of a line's text in the list. @param {Line | undefined} line */
+    function focusRow(line) {
+        const input = line ? rows.get(line)?.text : undefined;
+        if (!input) {
+            return false;
+        }
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        return true;
+    }
+
+    /** Types into a line's text in the list (on the strip a line can be a few pixels wide). @param {Line} line */
+    function edit(line) {
+        selected = line;
+        render();
+        focusRow(line);
+    }
+
+    /** Pixels from the strip's inner left edge. */
+    function localX(event) {
+        return event.clientX - element.getBoundingClientRect().left - element.clientLeft;
+    }
+
+    /** What a press at `x` grabs: a line's start or end, the whole line, or empty space. */
+    function hitAt(target, x) {
+        const view = target instanceof Element ? target.closest(".line") : null;
+        const line = view ? [...views].find(([, v]) => v === view)?.[0] ?? null : null;
+        if (!line) {
+            return { mode: "create", line: null };
+        }
+        const left = timeToX(line.start);
+        const right = timeToX(line.end);
+        // On a narrow line the ends share the middle, so moving it stays possible.
+        const edge = Math.min(EDGE, (right - left) / 3);
+        if (x - left < edge) {
+            return { mode: "start", line };
+        }
+        if (right - x < edge) {
+            return { mode: "end", line };
+        }
+        return { mode: "move", line };
+    }
+
+    /**
+     * @type {{ mode: string, line: Line | null, x: number, start: number, end: number, before: string,
+     *     moved: boolean } | null}
+     */
+    let drag = null;
+
+    element.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || duration() <= 0) {
+            return;
+        }
+        const x = localX(event);
+        const { mode, line } = hitAt(event.target, x);
+        const at = Math.min(duration(), Math.max(0, xToTime(x)));
+        drag = {
+            mode,
+            line,
+            x,
+            start: line ? line.start : at,
+            end: line ? line.end : at,
+            before: JSON.stringify(lines),
+            moved: false
+        };
+        element.setPointerCapture(event.pointerId);
+    });
+
+    element.addEventListener("pointermove", event => {
+        const x = localX(event);
+        if (!drag) {
+            const { mode } = hitAt(event.target, x);
+            element.style.cursor = mode === "start" || mode === "end" ? "ew-resize" : "";
+            return;
+        }
+        if (!drag.moved && Math.abs(x - drag.x) < DRAG_THRESHOLD) {
+            return;
+        }
+        if (!drag.moved && drag.mode === "create") {
+            drag.line = { start: drag.start, end: drag.start, text: "" };
+            lines.push(drag.line);
+        }
+        drag.moved = true;
+        const line = /** @type {Line} */ (drag.line);
+        const at = Math.min(duration(), Math.max(0, xToTime(x)));
+        if (drag.mode === "move") {
+            const { from, to } = room(line);
+            const length = drag.end - drag.start;
+            const start = Math.min(to - length, Math.max(from, drag.start + at - xToTime(drag.x)));
+            line.start = start;
+            line.end = start + length;
+        } else if (drag.mode === "start") {
+            line.start = Math.min(line.end - MIN_LENGTH, Math.max(room(line).from, at));
+        } else if (drag.mode === "end") {
+            line.end = Math.max(line.start + MIN_LENGTH, Math.min(room(line).to, at));
+        } else {
+            // New line: from where the drag began to the pointer, either way, up to its neighbours.
+            const { from, to } = room(line, drag.start, drag.start);
+            line.start = Math.max(from, Math.min(drag.start, at));
+            line.end = Math.min(to, Math.max(drag.start, at));
+        }
+        selected = line;
+        render();
+    });
+
+    element.addEventListener("pointerup", () => {
+        if (!drag) {
+            return;
+        }
+        const { moved, mode, line, before } = drag;
+        drag = null;
+        if (!moved) {
+            // A click: on a line, select it and play from its start; on empty space, drop the selection.
+            selected = line;
+            if (line) {
+                onSeek(line.start);
+            }
+            render();
+            return;
+        }
+        const created = /** @type {Line} */ (line);
+        if (mode === "create" && created.end - created.start < MIN_LENGTH) {
+            lines = lines.filter(other => other !== created);
+            selected = null;
+            render();
+            return;
+        }
+        undoStack.push(before);
+        redoStack = [];
+        changed();
+        if (mode === "create") {
+            edit(created);
+        }
+    });
+
+    element.addEventListener("dblclick", event => {
+        const x = localX(event);
+        const { line } = hitAt(event.target, x);
+        if (line) {
+            edit(line);
+            return;
+        }
+        // Empty space: a new line of a few seconds there, if it fits.
+        const at = Math.min(duration(), Math.max(0, xToTime(x)));
+        const { to } = room({ start: at, end: at, text: "" });
+        if (to - at < MIN_LENGTH) {
+            return;
+        }
+        remember();
+        const added = { start: at, end: Math.min(to, at + DEFAULT_LENGTH), text: "" };
+        lines.push(added);
+        changed();
+        edit(added);
+    });
+
+    /** @param {string[]} from @param {string[]} to */
+    function step(from, to) {
+        const state = from.pop();
+        if (state === undefined) {
+            return;
+        }
+        to.push(JSON.stringify(lines));
+        lines = JSON.parse(state);
+        selected = null;
+        changed();
+    }
+
+    return {
+        /** Starts over with no lines, for a newly opened song. */
+        clear() {
+            lines = [];
+            selected = null;
+            editing = null;
+            undoStack = [];
+            redoStack = [];
+            render();
+        },
+        /** The lines, sorted by start. */
+        get lines() {
+            return lines;
+        },
+        /** Puts other lines in place of all of them (undoable). @param {Line[]} replacement */
+        replace(replacement) {
+            remember();
+            lines = replacement;
+            selected = null;
+            changed();
+        },
+        /** Re-positions the lines, after the view moved or zoomed. */
+        layout: render,
+        /** Marks the line playing at `time`. */
+        setTime(time) {
+            // The audio element lands a hair before a time it's sent to, so a line counts from just before its start.
+            const playing = lines.find(line => time >= line.start - 0.01 && time < line.end) ?? null;
+            if (playing !== active) {
+                active = playing;
+                render();
+            }
+        },
+        /**
+         * Shortcuts for the selected line, and undo / redo.
+         * @param {KeyboardEvent} event
+         * @returns {boolean} whether the key was used
+         */
+        handleKey(event) {
+            const ctrl = event.ctrlKey || event.metaKey;
+            if (ctrl && event.key.toLowerCase() === "z") {
+                if (event.shiftKey) {
+                    step(redoStack, undoStack);
+                } else {
+                    step(undoStack, redoStack);
+                }
+                return true;
+            }
+            if (ctrl && event.key.toLowerCase() === "y") {
+                step(redoStack, undoStack);
+                return true;
+            }
+            if (!selected) {
+                return false;
+            }
+            if (event.key === "Delete" || event.key === "Backspace") {
+                remove(selected);
+                return true;
+            }
+            if (event.key === "Enter") {
+                edit(selected);
+                return true;
+            }
+            if (event.key === "Escape") {
+                selected = null;
+                render();
+                return true;
+            }
+            return false;
+        }
+    };
+}

@@ -135,6 +135,74 @@
             gap: 12px;
             min-height: 0;
         }
+        /* Preview over the list of lines; the list takes the height left and scrolls */
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+            min-height: 0;
+        }
+        .column > .preview { align-self: stretch; flex: none; }
+        .lines {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .line-list {
+            min-height: 0;
+            margin: 6px 6px 8px;
+            padding: 0 4px;
+            overflow: auto;
+            list-style: none;
+        }
+        .line-list:empty::before {
+            content: "No lines yet. Drag on the strip under the waveform to add one.";
+            display: block;
+            padding: 6px 6px 8px;
+            color: rgb(var(--faint));
+            font-size: 13px;
+        }
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            user-select: none;
+        }
+        .row:hover { background: rgb(var(--head)); }
+        /* The line playing: tinted, with a bar at its left that also shows on a selected row */
+        .row.active { background: rgb(var(--primary) / 0.14); box-shadow: inset 3px 0 0 rgb(var(--primary)); }
+        .row.selected { background: rgb(var(--accent-soft)); }
+        .row.active :is(.row-time, .row-text) { border-color: rgb(var(--primary) / 0.6); background: rgb(var(--primary) / 0.12); }
+        .row.active .row-text { color: rgb(var(--fg)); }
+        .row-dash { color: rgb(var(--faint)); }
+        .row-delete { color: rgb(var(--danger)); }
+        .row-text { margin-left: 10px; }
+        .row-time, .row-text {
+            flex: 1;
+            min-width: 0;
+            height: 26px;
+            padding: 0 8px;
+            border: 1px solid rgb(var(--bd-in));
+            border-radius: 4px;
+            background: rgb(var(--field));
+            color: rgb(var(--fg-2));
+            font: inherit;
+            outline: none;
+        }
+        .row-time {
+            flex: none;
+            width: 74px;
+            color: rgb(var(--soft));
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+        .row.active .row-time { color: rgb(var(--primary)); }
+        .row-time::placeholder, .row-text::placeholder { color: rgb(var(--faint)); }
+        .row-time:focus, .row-text:focus { border-color: rgb(var(--primary)); }
         .settings {
             align-self: start;
             padding: 14px 16px 6px;
@@ -182,6 +250,50 @@
         .zoom { min-width: 48px; text-align: right; }
         .time { min-width: 90px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
         button.icon { width: 28px; justify-content: center; padding: 0; }
+        .selection { color: rgb(var(--primary)); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+        /* Text strip: lines of lyrics, lined up with the waveform under it */
+        .track {
+            position: relative;
+            height: 34px;
+            margin-top: 4px;
+            overflow: hidden;
+            border: 1px solid rgb(var(--bd));
+            border-radius: 6px;
+            background: rgb(var(--field));
+            user-select: none;
+            touch-action: none;
+        }
+        .track[hidden] { display: none; }
+        .track-hint {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgb(var(--faint));
+            font-size: 12px;
+            pointer-events: none;
+        }
+        .track-hint[hidden] { display: none; }
+        .line {
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            /* Block, not flex, so long text ends in "…". */
+            padding: 0 6px;
+            line-height: 22px;
+            overflow: hidden;
+            border: 1px solid rgb(var(--bd-acc));
+            border-radius: 4px;
+            background: rgb(var(--accent-soft));
+            color: rgb(var(--fg-2));
+            font-size: 12px;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+        .line.active { background: rgb(var(--primary)); border-color: rgb(var(--primary-dark)); color: #fff; }
+        .line.selected { box-shadow: 0 0 0 2px rgb(var(--primary)); }
         .playhead {
             position: absolute;
             width: 2px;
@@ -236,9 +348,9 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            /* As tall as the waveform will be, so the panel keeps its size when a song opens. */
-            height: var(--preview-height, 154px);
-            min-height: 96px;
+            /* As tall as the text strip and waveform will be, so the panel keeps its size when a song opens. */
+            height: calc(var(--preview-height, 154px) + 38px);
+            min-height: 134px;
             border: 2px dashed rgb(var(--bd));
             border-radius: 10px;
             color: rgb(var(--soft));
@@ -285,6 +397,7 @@
         <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
         <symbol id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
         <symbol id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+        <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
         <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
     </svg>
 
@@ -332,11 +445,13 @@
             </label>
         </section>
 
+        <div class="column">
         <section id="preview" class="panel preview">
             <div class="preview-head">
                 <h2>Preview</h2>
                 <button id="play" type="button" class="small icon" aria-label="Play" hidden><svg><use href="#icon-play"/></svg></button>
                 <span id="time" class="time" hidden></span>
+                <span id="selection" class="selection"></span>
                 <span class="spacer"></span>
                 <span id="hint" class="hint" hidden>Click to jump there · scroll to zoom · drag to move · double-click to fit</span>
                 <span id="zoom" class="zoom" hidden></span>
@@ -349,9 +464,22 @@
                     <span id="empty-text">or click to choose one</span>
                 </div>
                 <canvas id="canvas" hidden></canvas>
+                <div id="track" class="track" hidden></div>
                 <div id="playhead" class="playhead" hidden></div>
             </div>
         </section>
+
+        <section class="panel lines">
+            <div class="preview-head">
+                <h2>Lines</h2>
+                <span class="spacer"></span>
+                <button id="import-lrc" type="button" class="small" disabled>Import LRC…</button>
+                <button id="export-lrc" type="button" class="small" disabled>Export LRC</button>
+            </div>
+            <input id="lrc-input" type="file" accept=".lrc,.txt" hidden>
+            <ol id="line-list" class="line-list"></ol>
+        </section>
+        </div>
     </main>
 
     <div class="drop">Drop to open</div>

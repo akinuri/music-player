@@ -1,4 +1,9 @@
-// Waveform of a whole song: a zoomable preview, and a PNG of the whole song with a time axis.
+// Waveform of a whole song: a zoomable preview with timed lines of text under it (and listed), and a PNG of the whole
+// song with a time axis.
+
+import { createTrack } from "./track.js";
+import { fromLrc, toLrc } from "./lrc.js";
+import { decodeText } from "../src/lyrics.js";
 
 const SETTINGS_KEY = "waveform-tool";
 // Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
@@ -100,6 +105,7 @@ function showState(state, detail = "") {
     $("empty-text").textContent = state === "error" ? detail : state === "loading" ? "" : "or click to choose one";
     $("empty-text").className = state === "error" ? "error" : "";
     canvas.hidden = state !== "none";
+    $("track").hidden = state !== "none";
     if (state !== "none") {
         $("playhead").hidden = true;
     }
@@ -140,8 +146,10 @@ async function openFile(file) {
         player.pause();
         URL.revokeObjectURL(player.src);
         player.src = URL.createObjectURL(file);
+        track.clear();
         showState("none");
         saveButton.disabled = false;
+        $("import-lrc").disabled = false;
         drawPreview();
     } catch {
         // A failed file leaves the last good waveform in place.
@@ -407,6 +415,7 @@ function drawPreview() {
     drawRuler(ctx, box, view.start, view.end, themeColor("faint"), ratio);
 
     previewBox = { x: pad, y: top, width: canvas.clientWidth - pad * 2, height: settings.wave };
+    track.layout();
     showPlayhead();
 
     const zoom = audio.duration / (view.end - view.start);
@@ -422,6 +431,60 @@ const playhead = $("playhead");
 let previewBox = { x: 0, y: 0, width: 0, height: 0 };
 let playFrame = 0;
 
+// Lines of text (lyrics) on the strip under the waveform, lined up with it, and in the list under the preview.
+const trackElement = $("track");
+const track = createTrack({
+    element: trackElement,
+    list: $("line-list"),
+    formatTime: time => clock(time, 2),
+    timeToX: time => previewBox.x + ((time - view.start) / (view.end - view.start)) * previewBox.width,
+    xToTime: x => view.start + ((x - previewBox.x) / previewBox.width) * (view.end - view.start),
+    duration: () => audio?.duration ?? 0,
+    onSeek: time => {
+        player.currentTime = time;
+        showPlayhead();
+    },
+    onSelect: line => {
+        $("selection").textContent = line ? `${clock(line.start, 2)} – ${clock(line.end, 2)}` : "";
+    },
+    onChange: lines => {
+        $("export-lrc").disabled = !audio || lines.length === 0;
+    }
+});
+
+// LRC: import replaces the lines (Ctrl+Z brings them back); export saves them under the song's name.
+$("import-lrc").addEventListener("click", () => $("lrc-input").click());
+$("lrc-input").addEventListener("change", () => {
+    const input = /** @type {HTMLInputElement} */ ($("lrc-input"));
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) {
+        importLrc(file);
+    }
+});
+/** @param {File} file */
+async function importLrc(file) {
+    if (!audio) {
+        return;
+    }
+    const lines = fromLrc(decodeText(await file.arrayBuffer()), audio.duration);
+    if (!lines) {
+        alert(`${file.name} has no timed lines.`);
+        return;
+    }
+    track.replace(lines);
+}
+$("export-lrc").addEventListener("click", () => {
+    if (!audio) {
+        return;
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([toLrc(track.lines)], { type: "text/plain" }));
+    link.download = `${audio.name}.lrc`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+});
+
 /** Time readout and playhead line; while playing, the view pages along when the line leaves it. */
 function showPlayhead() {
     if (!audio) {
@@ -429,6 +492,7 @@ function showPlayhead() {
     }
     const time = player.currentTime;
     $("time").textContent = `${clock(time)} / ${clock(audio.duration)}`;
+    track.setTime(time);
     const span = view.end - view.start;
     if (!player.paused && (time < view.start || time > view.end) && span < audio.duration) {
         setView(time - span * 0.05, span);
@@ -437,12 +501,13 @@ function showPlayhead() {
     const visible = !canvas.hidden && time >= view.start && time <= view.end;
     playhead.hidden = !visible;
     if (visible) {
-        // The line sits in the preview's frame, so it's offset by the canvas border.
+        // The line runs from the top of the wave to the bottom of the text strip; it's offset by the canvas border.
         const left = canvas.offsetLeft + canvas.clientLeft;
-        const top = canvas.offsetTop + canvas.clientTop;
+        const top = canvas.offsetTop + canvas.clientTop + previewBox.y;
+        const bottom = trackElement.offsetTop + trackElement.offsetHeight;
         playhead.style.left = `${left + previewBox.x + ((time - view.start) / span) * previewBox.width}px`;
-        playhead.style.top = `${top + previewBox.y}px`;
-        playhead.style.height = `${previewBox.height}px`;
+        playhead.style.top = `${top}px`;
+        playhead.style.height = `${bottom - top}px`;
     }
 }
 
@@ -513,7 +578,8 @@ function fractionAt(clientX) {
     return Math.min(1, Math.max(0, (clientX - rect.left - 12) / (rect.width - 24)));
 }
 
-canvas.addEventListener("wheel", event => {
+/** @param {WheelEvent} event */
+function zoomOnWheel(event) {
     event.preventDefault();
     const span = view.end - view.start;
     // Sideways scrolling (touchpad, or Shift + wheel) moves; the wheel zooms around the pointer.
@@ -526,7 +592,9 @@ canvas.addEventListener("wheel", event => {
     const at = view.start + fraction * span;
     const newSpan = span * Math.exp(event.deltaY * 0.002);
     setView(at - fraction * newSpan, newSpan);
-}, { passive: false });
+}
+canvas.addEventListener("wheel", zoomOnWheel, { passive: false });
+trackElement.addEventListener("wheel", zoomOnWheel, { passive: false });
 
 /** @type {{ x: number, start: number } | null} */
 let drag = null;
@@ -556,6 +624,11 @@ canvas.addEventListener("pointerup", event => {
 canvas.addEventListener("dblclick", fit);
 fitButton.addEventListener("click", fit);
 document.addEventListener("keydown", event => {
+    // The selected line's keys (and undo) come first; Esc then only drops the selection.
+    if (audio && track.handleKey(event)) {
+        event.preventDefault();
+        return;
+    }
     if (event.key === "Escape") {
         fit();
     }
