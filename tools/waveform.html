@@ -367,26 +367,29 @@
         .empty .error { color: rgb(var(--danger)); }
         @keyframes spin { to { rotate: 360deg; } }
 
-        /* Shown while a file is dragged over the page */
+        /* Drop targets, shown on their panels while a file is dragged over the page */
+        .preview, .lines { position: relative; }
         .drop {
-            position: fixed;
-            inset: 12px;
+            position: absolute;
+            inset: 6px;
+            z-index: 2;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding-bottom: 4%;
-            border: 2px dashed rgb(var(--primary));
-            border-radius: 12px;
-            background: rgb(var(--surface) / 0.85);
+            border: 2px dashed rgb(var(--bd-acc));
+            border-radius: 10px;
+            background: rgb(var(--surface) / 0.95);
             backdrop-filter: blur(3px);
-            color: rgb(var(--primary));
-            font-size: 18px;
+            color: rgb(var(--soft));
+            font-size: 15px;
             font-weight: 600;
             pointer-events: none;
             opacity: 0;
             transition: opacity 120ms;
         }
+        .drop[hidden] { display: none; }
         body.dragging .drop { opacity: 1; }
+        .drop.over { border-color: rgb(var(--primary)); color: rgb(var(--primary)); }
     </style>
 </head>
 <body>
@@ -467,6 +470,7 @@
                 <div id="track" class="track" hidden></div>
                 <div id="playhead" class="playhead" hidden></div>
             </div>
+            <div id="drop-audio" class="drop">Drop audio to open</div>
         </section>
 
         <section class="panel lines">
@@ -478,11 +482,10 @@
             </div>
             <input id="lrc-input" type="file" accept=".lrc,.txt" hidden>
             <ol id="line-list" class="line-list"></ol>
+            <div id="drop-lrc" class="drop" hidden>Drop LRC to import</div>
         </section>
         </div>
     </main>
-
-    <div class="drop">Drop to open</div>
 
     <script type="module" src="./waveform.js"></script>
 </body>

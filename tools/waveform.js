@@ -741,20 +741,44 @@ fileInput.addEventListener("change", () => {
     fileInput.value = "";
 });
 
+// Two drop targets: audio on the preview, LRC on the lines (once a song is open).
+const dropTargets = [$("drop-audio"), $("drop-lrc")];
+/** The drop target under a drag, if it takes files now. @param {DragEvent} event */
+function dropTargetAt(event) {
+    const panel = event.target instanceof Element ? event.target.closest(".preview, .lines") : null;
+    const target = panel?.querySelector(".drop");
+    return target && !target.hidden ? target : null;
+}
+function endDrag() {
+    document.body.classList.remove("dragging");
+    dropTargets.forEach(target => target.classList.remove("over"));
+}
 document.addEventListener("dragover", event => {
     event.preventDefault();
+    $("drop-lrc").hidden = !audio;
     document.body.classList.add("dragging");
+    const target = dropTargetAt(event);
+    dropTargets.forEach(other => other.classList.toggle("over", other === target));
+    if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = target ? "copy" : "none";
+    }
 });
 document.addEventListener("dragleave", event => {
     if (!event.relatedTarget) {
-        document.body.classList.remove("dragging");
+        endDrag();
     }
 });
 document.addEventListener("drop", event => {
     event.preventDefault();
-    document.body.classList.remove("dragging");
+    const target = dropTargetAt(event);
+    endDrag();
     const file = event.dataTransfer?.files[0];
-    if (file) {
+    if (!file || !target) {
+        return;
+    }
+    if (target.id === "drop-lrc") {
+        importLrc(file);
+    } else {
         openFile(file);
     }
 });
