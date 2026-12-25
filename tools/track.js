@@ -253,7 +253,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         }
 
         // Times: typed and confirmed with Enter or by leaving the field; Esc or something that isn't a time puts the
-        // old value back. Up/Down and the wheel nudge by 0.01 s (with Shift: 0.1 s). The length moves the end.
+        // old value back. Up/Down and the wheel nudge by 0.1 s (with Shift: 1 s). The length moves the end.
         /** @typedef {"start" | "end" | "length"} Field */
         /** @param {Field} kind */
         const shown = kind => kind === "length" ? formatLength(line) : formatTime(line[kind]);
@@ -272,7 +272,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             const nudge = (event, direction) => {
                 event.preventDefault();
                 const time = parseTime(input.value);
-                apply(kind, (Number.isFinite(time) ? time : current(kind)) + direction * (event.shiftKey ? 0.1 : 0.01));
+                apply(kind, (Number.isFinite(time) ? time : current(kind)) + direction * (event.shiftKey ? 1 : 0.1));
                 input.value = shown(kind);
             };
             input.addEventListener("keydown", event => {
