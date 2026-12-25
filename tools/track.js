@@ -531,6 +531,18 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
      */
     let drag = null;
 
+    /** @type {HTMLElement | null} the line whose end is highlighted */
+    let edgeView = null;
+    /**
+     * Highlights a line's start or end, the one a press would grab; any other mode clears it.
+     * @param {Line | null} line @param {string} mode
+     */
+    function highlightEdge(line, mode) {
+        edgeView?.classList.remove("edge-start", "edge-end");
+        edgeView = line && (mode === "start" || mode === "end") ? views.get(line) ?? null : null;
+        edgeView?.classList.add(`edge-${mode}`);
+    }
+
     element.addEventListener("pointerdown", event => {
         if (event.button !== 0 || duration() <= 0) {
             return;
@@ -553,8 +565,9 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
     element.addEventListener("pointermove", event => {
         const x = localX(event);
         if (!drag) {
-            const { mode } = hitAt(event.target, x);
+            const { mode, line } = hitAt(event.target, x);
             element.style.cursor = mode === "start" || mode === "end" ? "ew-resize" : "";
+            highlightEdge(line, mode);
             return;
         }
         if (!drag.moved && Math.abs(x - drag.x) < DRAG_THRESHOLD) {
@@ -618,6 +631,12 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         changed();
         if (mode === "create") {
             edit(created);
+        }
+    });
+
+    element.addEventListener("pointerleave", () => {
+        if (!drag) {
+            highlightEdge(null, "");
         }
     });
 

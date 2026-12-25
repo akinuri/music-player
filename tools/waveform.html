@@ -365,6 +365,17 @@
         }
         .line.active { background: rgb(var(--primary)); border-color: rgb(var(--primary-dark)); color: #fff; }
         .line.selected { box-shadow: 0 0 0 2px rgb(var(--primary)); }
+        /* The end under the pointer, or being dragged */
+        .line.edge-start::after, .line.edge-end::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: rgb(var(--primary-dark));
+        }
+        .line.edge-start::after { left: 0; }
+        .line.edge-end::after { right: 0; }
         .playhead {
             position: absolute;
             width: 2px;
