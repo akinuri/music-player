@@ -42,7 +42,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
     let redoStack = [];
     /** @type {Map<Line, HTMLElement>} on the strip */
     const views = new Map();
-    /** @type {Map<Line, { element: HTMLElement, start: HTMLInputElement, end: HTMLInputElement, text: HTMLInputElement }>} in the list */
+    /** @type {Map<Line, { element: HTMLElement, start: HTMLInputElement, end: HTMLInputElement, length: HTMLInputElement, text: HTMLInputElement }>} in the list */
     const rows = new Map();
     /** @type {Line | null} the selected line last scrolled into view in the list */
     let shownSelected = null;
@@ -148,7 +148,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             row.element.classList.toggle("selected", line === selected);
             row.element.classList.toggle("active", line === active);
             // A field being typed in keeps what's typed.
-            for (const [input, value] of [[row.start, formatTime(line.start)], [row.end, formatTime(line.end)], [row.text, line.text]]) {
+            for (const [input, value] of [[row.start, formatTime(line.start)], [row.end, formatTime(line.end)], [row.length, formatLength(line)], [row.text, line.text]]) {
                 if (input !== document.activeElement && input.value !== value) {
                     input.value = value;
                 }
@@ -170,9 +170,9 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         shownActive = active;
     }
 
-    /** "1:05.25", "65.25" or "1:05" in seconds, or NaN. @param {string} value */
+    /** "1:05.25", "65.25", "1:05" or "3.5 s" in seconds, or NaN. @param {string} value */
     function parseTime(value) {
-        const match = value.trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d*)?)$/);
+        const match = value.trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d*)?)\s*s?$/);
         return match ? Number(match[1] ?? 0) * 60 + Number(match[2].replace(",", ".")) : NaN;
     }
 
@@ -194,8 +194,13 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         return true;
     }
 
+    /** A line's length: "3.25 s". @param {Line} line */
+    function formatLength(line) {
+        return `${(line.end - line.start).toFixed(2)} s`;
+    }
+
     /**
-     * A list row: the line's start and end, and its text, all editable. Clicking the row elsewhere selects the
+     * A list row: the line's start, end and length, and its text, all editable. Clicking the row elsewhere selects the
      * line and plays from its start.
      * @param {Line} line
      */
@@ -212,6 +217,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         };
         const startInput = field("row-time", "Start");
         const endInput = field("row-time", "End");
+        const lengthInput = field("row-time row-length", "Length");
         const textInput = field("row-text", "Text");
         const dash = document.createElement("span");
         dash.className = "row-dash";
@@ -226,7 +232,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             event.stopPropagation();
             remove(line);
         });
-        element.append(startInput, dash, endInput, textInput, deleteButton);
+        element.append(startInput, dash, endInput, lengthInput, textInput, deleteButton);
 
         element.addEventListener("click", event => {
             if (!(event.target instanceof HTMLInputElement)) {
@@ -235,7 +241,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
                 render();
             }
         });
-        for (const input of [startInput, endInput, textInput]) {
+        for (const input of [startInput, endInput, lengthInput, textInput]) {
             input.addEventListener("focus", () => {
                 if (selected !== line) {
                     selected = line;
@@ -247,27 +253,34 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         }
 
         // Times: typed and confirmed with Enter or by leaving the field; Esc or something that isn't a time puts the
-        // old value back. Up/Down and the wheel nudge by 0.01 s (with Shift: 0.1 s).
-        for (const [input, edge] of /** @type {[HTMLInputElement, "start" | "end"][]} */ ([[startInput, "start"], [endInput, "end"]])) {
+        // old value back. Up/Down and the wheel nudge by 0.01 s (with Shift: 0.1 s). The length moves the end.
+        /** @typedef {"start" | "end" | "length"} Field */
+        /** @param {Field} kind */
+        const shown = kind => kind === "length" ? formatLength(line) : formatTime(line[kind]);
+        /** @param {Field} kind */
+        const current = kind => kind === "length" ? line.end - line.start : line[kind];
+        /** @param {Field} kind @param {number} value */
+        const apply = (kind, value) => kind === "length" ? setEdge(line, "end", line.start + value) : setEdge(line, kind, value);
+        for (const [input, kind] of /** @type {[HTMLInputElement, Field][]} */ ([[startInput, "start"], [endInput, "end"], [lengthInput, "length"]])) {
             const commit = () => {
                 const time = parseTime(input.value);
                 if (Number.isFinite(time)) {
-                    setEdge(line, edge, time);
+                    apply(kind, time);
                 }
-                input.value = formatTime(line[edge]);
+                input.value = shown(kind);
             };
             const nudge = (event, direction) => {
                 event.preventDefault();
                 const time = parseTime(input.value);
-                setEdge(line, edge, (Number.isFinite(time) ? time : line[edge]) + direction * (event.shiftKey ? 0.1 : 0.01));
-                input.value = formatTime(line[edge]);
+                apply(kind, (Number.isFinite(time) ? time : current(kind)) + direction * (event.shiftKey ? 0.1 : 0.01));
+                input.value = shown(kind);
             };
             input.addEventListener("keydown", event => {
                 if (event.key === "Enter") {
                     commit();
                     input.select();
                 } else if (event.key === "Escape") {
-                    input.value = formatTime(line[edge]);
+                    input.value = shown(kind);
                     input.blur();
                 } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
                     nudge(event, event.key === "ArrowUp" ? 1 : -1);
@@ -317,7 +330,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
                 textInput.blur();
             }
         });
-        return { element, start: startInput, end: endInput, text: textInput };
+        return { element, start: startInput, end: endInput, length: lengthInput, text: textInput };
     }
 
     /** Puts the cursor at the end of a line's text in the list. @param {Line | undefined} line */
