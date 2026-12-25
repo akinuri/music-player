@@ -455,18 +455,20 @@ const track = createTrack({
 
 // The lines as plain lyrics: the one playing is highlighted and kept in the middle; clicking one jumps there.
 const lyricsElement = $("lyrics");
+const lyricRows = $("lyric-rows");
+const lyricsMarker = $("lyrics-marker");
 /** @type {import("./track.js").Line | null} */
 let shownLyric = null;
 /** @param {import("./track.js").Line[]} lines */
 function showLyrics(lines) {
-    const rows = /** @type {HTMLElement[]} */ ([...lyricsElement.children]);
+    const rows = /** @type {HTMLElement[]} */ ([...lyricRows.children]);
     lines.forEach((line, i) => {
         let row = rows[i];
         if (!row) {
             row = document.createElement("p");
             row.className = "lyric";
             row.addEventListener("click", () => track.seekTo(Number(row?.dataset.index)));
-            lyricsElement.append(row);
+            lyricRows.append(row);
         }
         row.dataset.index = String(i);
         // An empty line keeps its place, so the lyrics don't jump while it's being typed.
@@ -476,13 +478,45 @@ function showLyrics(lines) {
     rows.slice(lines.length).forEach(row => row.remove());
     const active = track.active;
     if (active && active !== shownLyric) {
-        const row = /** @type {HTMLElement | undefined} */ (lyricsElement.children[lines.indexOf(active)]);
+        const row = /** @type {HTMLElement | undefined} */ (lyricRows.children[lines.indexOf(active)]);
         if (row) {
             const top = lyricsElement.scrollTop + row.getBoundingClientRect().top - lyricsElement.getBoundingClientRect().top;
             lyricsElement.scrollTo({ top: top - (lyricsElement.clientHeight - row.offsetHeight) / 2, behavior: "smooth" });
         }
     }
     shownLyric = active;
+    showLyricsMarker();
+}
+
+/**
+ * Moves the marker in the lyrics to the current time. It runs from the top of a line to its bottom while the line
+ * plays, and across the gap to the next line while nothing is sung, so it slows down where lines are far apart in time.
+ * Before the first line it runs down from the top, after the last one down to the end.
+ */
+function showLyricsMarker() {
+    const lines = track.lines;
+    const rows = /** @type {HTMLElement[]} */ ([...lyricRows.children]);
+    lyricsMarker.hidden = !audio || lines.length === 0 || rows.length !== lines.length;
+    if (lyricsMarker.hidden || !audio) {
+        return;
+    }
+    // Times and heights the marker passes, in order: [time, y], with y measured in the scrolled content.
+    const knots = [[0, lyricRows.offsetTop]];
+    lines.forEach((line, i) => {
+        knots.push([line.start, rows[i].offsetTop], [line.end, rows[i].offsetTop + rows[i].offsetHeight]);
+    });
+    knots.push([audio.duration, lyricRows.offsetTop + lyricRows.offsetHeight]);
+    const time = player.currentTime;
+    let y = knots[knots.length - 1][1];
+    for (let i = 1; i < knots.length; i++) {
+        const [t1, y1] = knots[i];
+        if (time <= t1) {
+            const [t0, y0] = knots[i - 1];
+            y = t1 > t0 ? y0 + ((time - t0) / (t1 - t0)) * (y1 - y0) : y1;
+            break;
+        }
+    }
+    lyricsMarker.style.top = `${y}px`;
 }
 
 // LRC: import replaces the lines (Ctrl+Z brings them back); export saves them under the song's name.
@@ -564,6 +598,7 @@ function showPlayhead() {
     const time = player.currentTime;
     $("time").textContent = `${clock(time)} / ${clock(audio.duration)}`;
     track.setTime(time);
+    showLyricsMarker();
     const span = view.end - view.start;
     if (!player.paused && (time < view.start || time > view.end) && span < audio.duration) {
         setView(time - span * 0.05, span);

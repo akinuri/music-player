@@ -171,6 +171,9 @@
         }
         /* Lyrics as they read, like the music player's lyrics view */
         .lyrics-text {
+            position: relative;
+            /* So the marker can sit behind the text but in front of the card */
+            isolation: isolate;
             min-height: 0;
             margin: 6px 6px 8px;
             padding: 0 10px;
@@ -178,7 +181,7 @@
             font-size: 18px;
             line-height: 1.6;
         }
-        .lyrics-text:empty::before {
+        #lyric-rows:empty::before {
             content: "No lines yet.";
             display: block;
             padding: 6px 0 8px;
@@ -193,6 +196,20 @@
             cursor: pointer;
             transition: color 200ms;
         }
+        /* Where the song is: through a line while it plays, slowly across the gap between lines */
+        .lyrics-marker {
+            position: absolute;
+            /* As wide as a highlighted line */
+            left: 2px;
+            right: 2px;
+            height: 2px;
+            margin-top: -1px;
+            z-index: -1;
+            border-radius: 1px;
+            background: linear-gradient(to right, rgb(var(--danger) / 0.6), transparent);
+            pointer-events: none;
+        }
+        .lyrics-marker[hidden] { display: none; }
         .lyric:hover { background: rgb(var(--head)); color: rgb(var(--soft)); }
         .lyric.active { color: rgb(var(--fg)); font-weight: 600; }
         .row {
@@ -532,7 +549,10 @@
             <div class="preview-head">
                 <h2>Lyrics</h2>
             </div>
-            <div id="lyrics" class="lyrics-text"></div>
+            <div id="lyrics" class="lyrics-text">
+                <div id="lyric-rows"></div>
+                <div id="lyrics-marker" class="lyrics-marker" hidden></div>
+            </div>
         </section>
         </div>
         </div>
