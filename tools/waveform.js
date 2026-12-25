@@ -22,7 +22,8 @@ const IMAGE_COLORS = {
     wave: "rgb(49 94 85)",
     time: "rgb(138 153 158)"
 };
-const IMAGE_MARGIN = 40;
+/** Space left and right of the wave in the saved image, as above it (the first time label needs half its width). */
+const IMAGE_MARGIN = 20;
 
 const $ = id => /** @type {HTMLElement} */ (document.getElementById(id));
 const canvas = /** @type {HTMLCanvasElement} */ ($("canvas"));
