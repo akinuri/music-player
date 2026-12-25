@@ -3,7 +3,7 @@
 // the strip, or press Enter, to go there), Delete to remove it, Ctrl+Z / Ctrl+Shift+Z to undo / redo.
 // Lines never overlap.
 
-import { scrollSmoothly } from "./scroll.js";
+import { scrollSmoothly } from "../src/scroll.js";
 
 /** Shortest line, in seconds. */
 const MIN_LENGTH = 0.1;

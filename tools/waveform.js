@@ -5,7 +5,7 @@ import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
 import { fromLyricsFile, toLyricsFile, toPlainText } from "./lyrics-file.js";
 import { decodeText } from "../src/lyrics.js";
-import { scrollSmoothly } from "./scroll.js";
+import { scrollSmoothly } from "../src/scroll.js";
 
 const SETTINGS_KEY = "waveform-tool";
 // Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.

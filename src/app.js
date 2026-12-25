@@ -3,6 +3,7 @@ import { readLyrics, readMetadata, readTags } from "./metadata.js";
 import { readCover, readFields, readId3v1, tagLength, TagWriteError, writeTags } from "./id3.js";
 import { describeMedia, formatBytes, mediaInfoText } from "./mediainfo.js";
 import { Covers } from "./covers.js";
+import { scrollSmoothly } from "./scroll.js";
 import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricMarkerTop, lyricsBaseName, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
 import { loadLibrary, saveLibrary, deleteLibrary, loadSavedPlaylists, saveSavedPlaylist, deleteSavedPlaylist, loadLoudness, saveLoudness } from "./storage.js";
 import { measureLoudness, normalizationGain } from "./loudness.js";
@@ -889,7 +890,7 @@ function highlightLyric(lines) {
   const scroller = elements["lyrics-lines"];
   const view = scroller.getBoundingClientRect();
   const bounds = row.getBoundingClientRect();
-  scroller.scrollTo({ top: scroller.scrollTop + bounds.top - view.top - (view.height - bounds.height) / 2, behavior: "smooth" });
+  scrollSmoothly(scroller, scroller.scrollTop + bounds.top - view.top - (view.height - bounds.height) / 2);
 }
 
 elements["lyrics-lines"].addEventListener("click", event => {
