@@ -501,6 +501,19 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         get lines() {
             return lines;
         },
+        /** The line playing, if any. */
+        get active() {
+            return active;
+        },
+        /** Selects a line by its place in the list and plays from its start. @param {number} index */
+        seekTo(index) {
+            const line = lines[index];
+            if (line) {
+                selected = line;
+                onSeek(line.start);
+                render();
+            }
+        },
         /** Puts other lines in place of all of them (undoable). @param {Line[]} replacement */
         replace(replacement) {
             remember();

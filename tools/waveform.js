@@ -449,8 +449,41 @@ const track = createTrack({
     },
     onChange: lines => {
         $("export-lrc").disabled = !audio || lines.length === 0;
+        showLyrics(lines);
     }
 });
+
+// The lines as plain lyrics: the one playing is highlighted and kept in the middle; clicking one jumps there.
+const lyricsElement = $("lyrics");
+/** @type {import("./track.js").Line | null} */
+let shownLyric = null;
+/** @param {import("./track.js").Line[]} lines */
+function showLyrics(lines) {
+    const rows = /** @type {HTMLElement[]} */ ([...lyricsElement.children]);
+    lines.forEach((line, i) => {
+        let row = rows[i];
+        if (!row) {
+            row = document.createElement("p");
+            row.className = "lyric";
+            row.addEventListener("click", () => track.seekTo(Number(row?.dataset.index)));
+            lyricsElement.append(row);
+        }
+        row.dataset.index = String(i);
+        // An empty line keeps its place, so the lyrics don't jump while it's being typed.
+        row.textContent = line.text || "\u00a0";
+        row.classList.toggle("active", line === track.active);
+    });
+    rows.slice(lines.length).forEach(row => row.remove());
+    const active = track.active;
+    if (active && active !== shownLyric) {
+        const row = /** @type {HTMLElement | undefined} */ (lyricsElement.children[lines.indexOf(active)]);
+        if (row) {
+            const top = lyricsElement.scrollTop + row.getBoundingClientRect().top - lyricsElement.getBoundingClientRect().top;
+            lyricsElement.scrollTo({ top: top - (lyricsElement.clientHeight - row.offsetHeight) / 2, behavior: "smooth" });
+        }
+    }
+    shownLyric = active;
+}
 
 // LRC: import replaces the lines (Ctrl+Z brings them back); export saves them under the song's name.
 $("import-lrc").addEventListener("click", () => $("lrc-input").click());
