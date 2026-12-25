@@ -77,10 +77,10 @@ export function decodeText(buffer) {
 // Lyrics files next to a track share its base name. Only the chosen format is looked for (no fallback between them).
 // Adding a format is one entry here; `parse` turns the file's text into { synced, lines } like parseLyrics.
 export const LYRICS_FORMATS = [
-  { id: "lrc", extension: ".lrc", parse: parseLyrics },
-  { id: "txt", extension: ".txt", parse: parseLyrics },
   // Made with the waveform tool, which edits it; the tag editor leaves it alone.
-  { id: "json", extension: ".lyrics.json", parse: parseLyricsFile, editable: false }
+  { id: "json", extension: ".lyrics.json", parse: parseLyricsFile, editable: false },
+  { id: "lrc", extension: ".lrc", parse: parseLyrics },
+  { id: "txt", extension: ".txt", parse: parseLyrics }
 ];
 export const DEFAULT_LYRICS_FORMAT = "lrc";
 
