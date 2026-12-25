@@ -307,6 +307,10 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         const apply = (kind, value) => kind === "length" ? setEdge(line, "end", line.start + value) : setEdge(line, kind, value);
         for (const [input, kind] of /** @type {[HTMLInputElement, Field][]} */ ([[startInput, "start"], [endInput, "end"], [lengthInput, "length"]])) {
             const commit = () => {
+                // Untouched, the shown value is rounded: applying it would move the line by a few milliseconds.
+                if (input.value === shown(kind)) {
+                    return;
+                }
                 const time = parseTime(input.value);
                 if (Number.isFinite(time)) {
                     apply(kind, time);

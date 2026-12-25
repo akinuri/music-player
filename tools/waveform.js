@@ -90,8 +90,10 @@ const view = { start: 0, end: 0 };
  * @param {number} seconds
  */
 function clock(seconds, decimals = 0) {
-    const whole = Math.floor(seconds + 1e-9);
-    const fraction = decimals ? Math.max(0, seconds - whole).toFixed(decimals).slice(1) : "";
+    // With decimals, round first, so 36.998 reads 0:37.00 (not 0:36.00).
+    const rounded = decimals ? Math.round(seconds * 10 ** decimals) / 10 ** decimals : seconds;
+    const whole = Math.floor(rounded + 1e-9);
+    const fraction = decimals ? Math.max(0, rounded - whole).toFixed(decimals).slice(1) : "";
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}${fraction}`;
 }
 
