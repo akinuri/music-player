@@ -58,6 +58,8 @@
       <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6M4 4v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="icon-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="icon-unfocus" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="icon-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="icon-align-center" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M5.5 18h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="icon-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="icon-help" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="icon-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -264,6 +266,10 @@
                 <button id="lyrics-earlier" type="button" aria-label="Show lyrics earlier" title="Earlier by 0.5 s (With Shift: 0.1 s)" class="bg-field px-2.5 py-1.5 hover:bg-tint-2">−</button>
                 <button id="lyrics-offset-value" type="button" class="min-w-[4.5rem] border-x border-bd-in bg-field px-2 py-1.5 tabular-nums hover:bg-tint-2 data-[changed]:bg-accent-soft data-[changed]:font-semibold data-[changed]:text-deep">±0.0 s</button>
                 <button id="lyrics-later" type="button" aria-label="Show lyrics later" title="Later by 0.5 s (With Shift: 0.1 s)" class="bg-field px-2.5 py-1.5 hover:bg-tint-2">+</button>
+              </div>
+              <div id="lyrics-align" role="group" aria-label="Lyrics alignment" class="mr-2 flex overflow-hidden rounded-md border border-bd-in">
+                <button type="button" data-lyrics-align="left" aria-label="Align left" title="Align left" class="px-2.5 py-2"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-align-left"/></svg></button>
+                <button type="button" data-lyrics-align="center" aria-label="Center" title="Center" class="border-l border-bd-in px-2.5 py-2"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-align-center"/></svg></button>
               </div>
               <div id="lyrics-format" role="group" aria-label="Lyrics file format" class="flex overflow-hidden rounded-md border border-bd-in text-sm"></div>
             </div>

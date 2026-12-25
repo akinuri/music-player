@@ -306,3 +306,8 @@ html[data-focus] #focus-buttons {
   background: rgb(var(--c-faint-2) / 0.7) padding-box;
 }
 ::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--c-faint)); }
+
+/* The lyrics time marker when lyrics are centred */
+.lyrics-marker-center {
+  background-image: linear-gradient(to right, transparent, rgb(var(--c-primary) / 0.3), transparent);
+}
