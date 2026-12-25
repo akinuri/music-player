@@ -701,7 +701,7 @@ let lyricsRows = [];
 // A line in timed lyrics that moves down with the time (see lyricMarkerTop), behind the text, fading to the right.
 const lyricsMarker = document.createElement("div");
 lyricsMarker.setAttribute("aria-hidden", "true");
-lyricsMarker.className = "pointer-events-none absolute left-0 right-4 -z-10 -mt-px h-0.5 rounded-full bg-gradient-to-r from-danger/60 to-transparent";
+lyricsMarker.className = "pointer-events-none absolute left-0 right-4 -z-10 -mt-px h-0.5 rounded-full bg-gradient-to-r from-primary/60 to-transparent";
 let lyricsFrame = 0;
 
 function placeLyricsMarker() {
