@@ -129,3 +129,10 @@ test("the time marker runs through a line while it plays and across the gap to t
   assert.equal(lyricMarkerTop(spans, 500, 100, 0, 200), 200);
   assert.equal(lyricMarkerTop(spans, 45, NaN, 0, 200), 200);
 });
+
+test("the time marker moves quickly, not instantly, between lines with no time between them", () => {
+  const spans = [{ start: 10, end: 20, top: 0, bottom: 40 }, { start: 20, end: 30, top: 100, bottom: 140 }];
+  assert.equal(lyricMarkerTop(spans, 19.75, 100, 0, 200), 40);
+  assert.equal(lyricMarkerTop(spans, 19.875, 100, 0, 200), 70);
+  assert.equal(lyricMarkerTop(spans, 20, 100, 0, 200), 100);
+});

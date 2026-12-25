@@ -96,11 +96,19 @@ export function isLyricsFile(name, formats = LYRICS_FORMATS) {
 
 // Where the time marker sits in timed lyrics, in pixels: through a line from its top to its bottom while it plays, across
 // the space to the next line while nothing is sung (so it slows down where lines are far apart in time), down from
-// `first` before the first line and on to `last` after the last one.
+// `first` before the first line and on to `last` after the last one. Lines that follow each other with no time between
+// them (e.g. across a group heading) still get a short, fast move from one to the next rather than a jump.
 // spans: one per line, in order: { start, end, top, bottom }.
+// Shortest time (seconds) the time marker takes to move from one line to the next.
+const LYRIC_MARKER_MOVE = 0.25;
+
 export function lyricMarkerTop(spans, time, duration, first, last) {
   const end = Math.max(Number.isFinite(duration) ? duration : 0, spans.at(-1)?.end ?? 0);
-  const knots = [[0, first], ...spans.flatMap(span => [[span.start, span.top], [span.end, span.bottom]]), [end, last]];
+  const knots = [[0, first], ...spans.flatMap((span, i) => {
+    const next = spans[i + 1];
+    const leave = next ? Math.max(span.start, Math.min(span.end, next.start - LYRIC_MARKER_MOVE)) : span.end;
+    return [[span.start, span.top], [leave, span.bottom]];
+  }), [end, last]];
   for (let i = 1; i < knots.length; i++) {
     const [t1, y1] = knots[i];
     if (time > t1) continue;

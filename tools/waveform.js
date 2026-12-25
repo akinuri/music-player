@@ -4,7 +4,7 @@
 import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
 import { fromLyricsFile, toLyricsFile, toPlainText } from "./lyrics-file.js";
-import { decodeText } from "../src/lyrics.js";
+import { decodeText, lyricMarkerTop } from "../src/lyrics.js";
 import { scrollSmoothly } from "../src/scroll.js";
 
 const SETTINGS_KEY = "waveform-tool";
@@ -510,7 +510,7 @@ function showLyrics(lines) {
 /**
  * Moves the marker in the lyrics to the current time. It runs from the top of a line to its bottom while the line
  * plays, and across the gap to the next line while nothing is sung, so it slows down where lines are far apart in time.
- * Before the first line it runs down from the top, after the last one down to the end.
+ * Before the first line it runs down from the top, after the last one down to the end. Same as the music player's.
  */
 function showLyricsMarker() {
     const lines = track.lines;
@@ -519,22 +519,14 @@ function showLyricsMarker() {
     if (lyricsMarker.hidden || !audio) {
         return;
     }
-    // Times and heights the marker passes, in order: [time, y], with y measured in the scrolled content.
-    const knots = [[0, lyricRows.offsetTop]];
-    lines.forEach((line, i) => {
-        knots.push([line.start, rows[i].offsetTop], [line.end, rows[i].offsetTop + rows[i].offsetHeight]);
-    });
-    knots.push([audio.duration, lyricRows.offsetTop + lyricRows.offsetHeight]);
-    const time = player.currentTime;
-    let y = knots[knots.length - 1][1];
-    for (let i = 1; i < knots.length; i++) {
-        const [t1, y1] = knots[i];
-        if (time <= t1) {
-            const [t0, y0] = knots[i - 1];
-            y = t1 > t0 ? y0 + ((time - t0) / (t1 - t0)) * (y1 - y0) : y1;
-            break;
-        }
-    }
+    // y is measured in the scrolled content.
+    const spans = lines.map((line, i) => ({
+        start: line.start,
+        end: line.end,
+        top: rows[i].offsetTop,
+        bottom: rows[i].offsetTop + rows[i].offsetHeight,
+    }));
+    const y = lyricMarkerTop(spans, player.currentTime, audio.duration, lyricRows.offsetTop, lyricRows.offsetTop + lyricRows.offsetHeight);
     lyricsMarker.style.top = `${y}px`;
 }
 
