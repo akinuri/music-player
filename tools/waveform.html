@@ -199,6 +199,8 @@
             transition: color 200ms;
         }
         /* Where the song is: through a line while it plays, slowly across the gap between lines */
+        /* Wide enough for "Copied", so the label can change without the button resizing */
+        button.copy { min-width: 96px; justify-content: center; }
         .lyrics-marker {
             position: absolute;
             /* As wide as a highlighted line */
@@ -569,6 +571,8 @@
         <section class="panel lyrics">
             <div class="preview-head">
                 <h2>Lyrics</h2>
+                <span class="spacer"></span>
+                <button id="copy-lyrics" type="button" class="small copy" disabled>Copy text</button>
             </div>
             <div id="lyrics" class="lyrics-text">
                 <div id="lyric-rows"></div>

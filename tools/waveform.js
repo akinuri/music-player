@@ -3,7 +3,7 @@
 
 import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
-import { fromLyricsFile, toLyricsFile } from "./lyrics-file.js";
+import { fromLyricsFile, toLyricsFile, toPlainText } from "./lyrics-file.js";
 import { decodeText } from "../src/lyrics.js";
 import { scrollSmoothly } from "./scroll.js";
 
@@ -452,6 +452,7 @@ const track = createTrack({
     onChange: lines => {
         $("save-lyrics").disabled = !audio || lines.length === 0;
         $("export-lrc").disabled = !audio || lines.length === 0;
+        $("copy-lyrics").disabled = !audio || lines.length === 0;
         showLyrics(lines);
     }
 });
@@ -573,6 +574,21 @@ $("save-lyrics").addEventListener("click", () => {
     if (audio) {
         download(toLyricsFile(track.lines), `${audio.name}.lyrics.json`);
     }
+});
+// Copy text: the lyrics as plain text, with group names and stanza breaks; the button says so for a moment.
+let copiedTimer = 0;
+$("copy-lyrics").addEventListener("click", async () => {
+    const button = $("copy-lyrics");
+    try {
+        await navigator.clipboard.writeText(toPlainText(track.lines));
+        button.textContent = "Copied";
+    } catch {
+        button.textContent = "Couldn't copy";
+    }
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+        button.textContent = "Copy text";
+    }, 1500);
 });
 $("export-lrc").addEventListener("click", () => {
     if (audio) {

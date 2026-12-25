@@ -74,3 +74,33 @@ export function fromLyricsFile(text, duration) {
     }
     return lines;
 }
+
+/**
+ * The lyrics as plain text, like a lyrics site shows them: a group's name in brackets on its own line, a blank line
+ * between stanzas and before each group. Lines without text are left out.
+ * @param {Line[]} lines
+ */
+export function toPlainText(lines) {
+    /** @type {string[]} */
+    const rows = [];
+    const blank = () => {
+        if (rows.length && rows.at(-1) !== "") {
+            rows.push("");
+        }
+    };
+    for (const line of lines) {
+        for (const item of line.before ?? []) {
+            blank();
+            if ("group" in item && item.group) {
+                rows.push(`[${item.group}]`);
+            }
+        }
+        if (line.text.trim()) {
+            rows.push(line.text.trim());
+        }
+    }
+    while (rows.at(-1) === "") {
+        rows.pop();
+    }
+    return rows.join("\n") + "\n";
+}
