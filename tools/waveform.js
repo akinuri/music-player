@@ -447,9 +447,6 @@ const track = createTrack({
         player.currentTime = time;
         showPlayhead();
     },
-    onSelect: line => {
-        $("selection").textContent = line ? `${clock(line.start, 2)} – ${clock(line.end, 2)}` : "";
-    },
     onChange: lines => {
         $("save-lyrics").disabled = !audio || lines.length === 0;
         $("export-lrc").disabled = !audio || lines.length === 0;

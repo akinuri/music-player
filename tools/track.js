@@ -30,11 +30,10 @@ const DRAG_THRESHOLD = 3;
  *     xToTime: (x: number) => number,
  *     duration: () => number,
  *     onSeek: (time: number) => void,
- *     onSelect: (line: Line | null) => void,
  *     onChange: (lines: Line[]) => void
  * }} options Positions are in pixels from the strip's inner left edge.
  */
-export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onSelect, onChange }) {
+export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onChange }) {
     /** @type {Line[]} sorted by start */
     let lines = [];
     /** @type {Line | null} */
@@ -138,7 +137,6 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             element.append(hint);
         }
         renderList();
-        onSelect(selected);
         onChange(lines);
     }
 
