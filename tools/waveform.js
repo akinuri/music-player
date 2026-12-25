@@ -454,8 +454,26 @@ const track = createTrack({
         $("export-lrc").disabled = !audio || lines.length === 0;
         $("copy-lyrics").disabled = !audio || lines.length === 0;
         showLyrics(lines);
-    }
+    },
+    onEdge: showEdgeGuide
 });
+
+/**
+ * A line down the whole waveform and strip at a line's start or end while its edge is dragged, to line it up with the
+ * wave; null hides it.
+ * @param {number | null} time
+ */
+function showEdgeGuide(time) {
+    const guide = $("edge-guide");
+    guide.hidden = time === null;
+    if (time === null) {
+        return;
+    }
+    const top = canvas.offsetTop;
+    guide.style.left = `${canvas.offsetLeft + canvas.clientLeft + previewBox.x + ((time - view.start) / (view.end - view.start)) * previewBox.width}px`;
+    guide.style.top = `${top}px`;
+    guide.style.height = `${trackElement.offsetTop + trackElement.offsetHeight - top}px`;
+}
 
 // The lines as plain lyrics, with group headings and empty lines: the one playing is highlighted and kept in the
 // middle; clicking one jumps there.

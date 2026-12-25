@@ -30,10 +30,11 @@ const DRAG_THRESHOLD = 3;
  *     xToTime: (x: number) => number,
  *     duration: () => number,
  *     onSeek: (time: number) => void,
- *     onChange: (lines: Line[]) => void
+ *     onChange: (lines: Line[]) => void,
+ *     onEdge: (time: number | null) => void
  * }} options Positions are in pixels from the strip's inner left edge.
  */
-export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onChange }) {
+export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onChange, onEdge }) {
     /** @type {Line[]} sorted by start */
     let lines = [];
     /** @type {Line | null} */
@@ -584,6 +585,9 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         }
         selected = line;
         render();
+        if (drag.mode === "start" || drag.mode === "end") {
+            onEdge(line[drag.mode]);
+        }
     });
 
     element.addEventListener("pointerup", () => {
@@ -592,6 +596,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         }
         const { moved, mode, line, before } = drag;
         drag = null;
+        onEdge(null);
         if (!moved) {
             // A click: on a line, select it and play from its start; on empty space, drop the selection.
             selected = line;

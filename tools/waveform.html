@@ -373,6 +373,14 @@
             pointer-events: none;
         }
         .playhead[hidden] { display: none; }
+        /* Where a line's start or end is while dragging it, across the waveform */
+        .edge-guide {
+            position: absolute;
+            width: 1px;
+            background: rgb(var(--primary));
+            pointer-events: none;
+        }
+        .edge-guide[hidden] { display: none; }
         .key { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
         .key::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--key); }
         .segmented {
@@ -564,6 +572,7 @@
                 <canvas id="canvas" hidden></canvas>
                 <div id="track" class="track" hidden></div>
                 <div id="playhead" class="playhead" hidden></div>
+                <div id="edge-guide" class="edge-guide" hidden></div>
             </div>
             <div id="drop-audio" class="drop">Drop audio to open</div>
         </section>
