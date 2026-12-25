@@ -3,7 +3,7 @@ import { readLyrics, readMetadata, readTags } from "./metadata.js";
 import { readCover, readFields, readId3v1, tagLength, TagWriteError, writeTags } from "./id3.js";
 import { describeMedia, formatBytes, mediaInfoText } from "./mediainfo.js";
 import { Covers } from "./covers.js";
-import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricsBaseName, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
+import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricMarkerTop, lyricsBaseName, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
 import { loadLibrary, saveLibrary, deleteLibrary, loadSavedPlaylists, saveSavedPlaylist, deleteSavedPlaylist, loadLoudness, saveLoudness } from "./storage.js";
 import { measureLoudness, normalizationGain } from "./loudness.js";
 import { Playback } from "./playback.js";
@@ -697,6 +697,36 @@ let lyricsShown = null;
 let lyricsActive = -1;
 // One element per lyric line, in order (group headings and empty lines aren't in it).
 let lyricsRows = [];
+// A line in timed lyrics that moves down with the time (see lyricMarkerTop), behind the text, fading to the right.
+const lyricsMarker = document.createElement("div");
+lyricsMarker.setAttribute("aria-hidden", "true");
+lyricsMarker.className = "pointer-events-none absolute left-0 right-4 -z-10 -mt-px h-0.5 rounded-full bg-gradient-to-r from-danger/60 to-transparent";
+let lyricsFrame = 0;
+
+function placeLyricsMarker() {
+  const entry = lyricsShown;
+  const shown = entry?.status === "ready" && entry.synced && lyricsRows.length > 0;
+  lyricsMarker.classList.toggle("hidden", !shown);
+  if (!shown) return;
+  const { duration } = player.audio;
+  // An LRC line has no end: it lasts until the next one starts.
+  const spans = entry.lines.map((line, i) => ({
+    start: line.time,
+    end: line.end ?? entry.lines[i + 1]?.time ?? duration,
+    top: lyricsRows[i].offsetTop,
+    bottom: lyricsRows[i].offsetTop + lyricsRows[i].offsetHeight
+  }));
+  const time = (player.audio.currentTime || 0) - lyricsOffset(player.path);
+  lyricsMarker.style.top = `${lyricMarkerTop(spans, time, duration, 0, elements["lyrics-lines"].scrollHeight)}px`;
+}
+
+// While a track plays in the Lyrics view, the marker moves every frame.
+function followLyrics() {
+  lyricsFrame = 0;
+  if (currentView !== "lyrics" || player.audio.paused) return;
+  placeLyricsMarker();
+  lyricsFrame = requestAnimationFrame(followLyrics);
+}
 let lyricsUserScrolledAt = 0;
 // Which lyrics file format is looked for next to tracks (see LYRICS_FORMATS).
 let lyricsFormatId = lyricsFormat(null).id;
@@ -781,7 +811,7 @@ function renderLyrics() {
       extras.push(row);
       return row;
     });
-    elements["lyrics-lines"].replaceChildren(...extras);
+    elements["lyrics-lines"].replaceChildren(...extras, lyricsMarker);
     elements["lyrics-lines"].scrollTop = 0;
     const message = !path ? "Play a track to see its lyrics."
       : !entry || entry.status === "loading" ? "Loading lyrics…"
@@ -792,6 +822,8 @@ function renderLyrics() {
     elements["lyrics-empty"].classList.toggle("hidden", !message);
   }
   if (entry?.status === "ready" && entry.synced) highlightLyric(entry.lines);
+  placeLyricsMarker();
+  if (!lyricsFrame) followLyrics();
   renderLyricsOffset();
 }
 
@@ -812,6 +844,7 @@ function setLyricsOffset(path, seconds) {
   renderLyricsOffset();
   const entry = lyricsCache.get(path);
   if (player.path === path && entry?.status === "ready" && entry.synced) highlightLyric(entry.lines);
+  if (player.path === path) placeLyricsMarker();
 }
 
 // The offset control shows only for timed lyrics.

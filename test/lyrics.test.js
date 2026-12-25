@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeLyricIndex, decodeText, DEFAULT_LYRICS_FORMAT, formatOffset, isLyricsFile, lyricsBaseName, lyricsFormat, parseLyrics, parseLyricsFile, readLyricsFile, roundOffset } from "../src/lyrics.js";
+import { activeLyricIndex, decodeText, DEFAULT_LYRICS_FORMAT, formatOffset, isLyricsFile, lyricsBaseName, lyricsFormat, parseLyrics, parseLyricsFile, readLyricsFile, roundOffset, lyricMarkerTop } from "../src/lyrics.js";
 
 test("plain lyrics keep their lines, including blank stanza breaks", () => {
   assert.deepEqual(parseLyrics("One\r\nTwo\n\nThree"), {
@@ -117,4 +117,15 @@ test("lyrics offsets round to tenths without drift and read with a sign", () => 
   assert.equal(formatOffset(1.5), "+1.5 s");
   assert.equal(formatOffset(-0.5), "−0.5 s");
   assert.equal(formatOffset(0), "±0.0 s");
+});
+
+test("the time marker runs through a line while it plays and across the gap to the next", () => {
+  const spans = [{ start: 10, end: 20, top: 0, bottom: 40 }, { start: 30, end: 40, top: 40, bottom: 80 }];
+  assert.equal(lyricMarkerTop(spans, 0, 100, 0, 200), 0);
+  assert.equal(lyricMarkerTop(spans, 15, 100, 0, 200), 20);
+  assert.equal(lyricMarkerTop(spans, 25, 100, 0, 200), 40);
+  assert.equal(lyricMarkerTop(spans, 35, 100, 0, 200), 60);
+  assert.equal(lyricMarkerTop(spans, 70, 100, 0, 200), 140);
+  assert.equal(lyricMarkerTop(spans, 500, 100, 0, 200), 200);
+  assert.equal(lyricMarkerTop(spans, 45, NaN, 0, 200), 200);
 });

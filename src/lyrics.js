@@ -94,6 +94,22 @@ export function isLyricsFile(name, formats = LYRICS_FORMATS) {
   return formats.some(format => lower.endsWith(format.extension));
 }
 
+// Where the time marker sits in timed lyrics, in pixels: through a line from its top to its bottom while it plays, across
+// the space to the next line while nothing is sung (so it slows down where lines are far apart in time), down from
+// `first` before the first line and on to `last` after the last one.
+// spans: one per line, in order: { start, end, top, bottom }.
+export function lyricMarkerTop(spans, time, duration, first, last) {
+  const end = Math.max(Number.isFinite(duration) ? duration : 0, spans.at(-1)?.end ?? 0);
+  const knots = [[0, first], ...spans.flatMap(span => [[span.start, span.top], [span.end, span.bottom]]), [end, last]];
+  for (let i = 1; i < knots.length; i++) {
+    const [t1, y1] = knots[i];
+    if (time > t1) continue;
+    const [t0, y0] = knots[i - 1];
+    return t1 > t0 ? y0 + ((time - t0) / (t1 - t0)) * (y1 - y0) : y1;
+  }
+  return last;
+}
+
 // A lyrics file's name without its format's extension, lowercased, to match it to a track ("Song.lyrics.json" → "song").
 export function lyricsBaseName(name, formats = LYRICS_FORMATS) {
   const lower = name.toLocaleLowerCase();
