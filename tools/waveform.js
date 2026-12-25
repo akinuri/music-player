@@ -5,6 +5,7 @@ import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
 import { fromLyricsFile, toLyricsFile } from "./lyrics-file.js";
 import { decodeText } from "../src/lyrics.js";
+import { scrollSmoothly } from "./scroll.js";
 
 const SETTINGS_KEY = "waveform-tool";
 // Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
@@ -498,7 +499,7 @@ function showLyrics(lines) {
         const row = lyricLines[lines.indexOf(active)];
         if (row) {
             const top = lyricsElement.scrollTop + row.getBoundingClientRect().top - lyricsElement.getBoundingClientRect().top;
-            lyricsElement.scrollTo({ top: top - (lyricsElement.clientHeight - row.offsetHeight) / 2, behavior: "smooth" });
+            scrollSmoothly(lyricsElement, top - (lyricsElement.clientHeight - row.offsetHeight) / 2);
         }
     }
     shownLyric = active;

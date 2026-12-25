@@ -3,6 +3,8 @@
 // the strip, or press Enter, to go there), Delete to remove it, Ctrl+Z / Ctrl+Shift+Z to undo / redo.
 // Lines never overlap.
 
+import { scrollSmoothly } from "./scroll.js";
+
 /** Shortest line, in seconds. */
 const MIN_LENGTH = 0.1;
 /** Length of a line added by double-clicking empty space, in seconds (less when the next line is closer). */
@@ -202,7 +204,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             const row = rows.get(active)?.element;
             if (row) {
                 const top = list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top;
-                list.scrollTo({ top: top - list.clientHeight / 3, behavior: "smooth" });
+                scrollSmoothly(list, top - list.clientHeight / 3);
             }
         }
         shownActive = active;
