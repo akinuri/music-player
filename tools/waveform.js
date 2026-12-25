@@ -3,6 +3,7 @@
 
 import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
+import { fromLyricsFile, toLyricsFile } from "./lyrics-file.js";
 import { decodeText } from "../src/lyrics.js";
 
 const SETTINGS_KEY = "waveform-tool";
@@ -149,7 +150,7 @@ async function openFile(file) {
         track.clear();
         showState("none");
         saveButton.disabled = false;
-        $("import-lrc").disabled = false;
+        $("open-lyrics").disabled = false;
         drawPreview();
     } catch {
         // A failed file leaves the last good waveform in place.
@@ -448,6 +449,7 @@ const track = createTrack({
         $("selection").textContent = line ? `${clock(line.start, 2)} – ${clock(line.end, 2)}` : "";
     },
     onChange: lines => {
+        $("save-lyrics").disabled = !audio || lines.length === 0;
         $("export-lrc").disabled = !audio || lines.length === 0;
         showLyrics(lines);
     }
@@ -519,37 +521,47 @@ function showLyricsMarker() {
     lyricsMarker.style.top = `${y}px`;
 }
 
-// LRC: import replaces the lines (Ctrl+Z brings them back); export saves them under the song's name.
-$("import-lrc").addEventListener("click", () => $("lrc-input").click());
-$("lrc-input").addEventListener("change", () => {
-    const input = /** @type {HTMLInputElement} */ ($("lrc-input"));
+// Lyrics files: Open reads the tool's own file or an LRC and replaces the lines (Ctrl+Z brings them back). Save
+// writes the tool's own file, Export LRC an LRC, both named after the song.
+$("open-lyrics").addEventListener("click", () => $("lyrics-input").click());
+$("lyrics-input").addEventListener("change", () => {
+    const input = /** @type {HTMLInputElement} */ ($("lyrics-input"));
     const file = input.files?.[0];
     input.value = "";
     if (file) {
-        importLrc(file);
+        openLyrics(file);
     }
 });
 /** @param {File} file */
-async function importLrc(file) {
+async function openLyrics(file) {
     if (!audio) {
         return;
     }
-    const lines = fromLrc(decodeText(await file.arrayBuffer()), audio.duration);
+    const text = decodeText(await file.arrayBuffer());
+    const lines = text.trimStart().startsWith("{") ? fromLyricsFile(text, audio.duration) : fromLrc(text, audio.duration);
     if (!lines) {
         alert(`${file.name} has no timed lines.`);
         return;
     }
     track.replace(lines);
 }
-$("export-lrc").addEventListener("click", () => {
-    if (!audio) {
-        return;
-    }
+/** @param {string} text @param {string} name */
+function download(text, name) {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([toLrc(track.lines)], { type: "text/plain" }));
-    link.download = `${audio.name}.lrc`;
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    link.download = name;
     link.click();
     URL.revokeObjectURL(link.href);
+}
+$("save-lyrics").addEventListener("click", () => {
+    if (audio) {
+        download(toLyricsFile(track.lines), `${audio.name}.lyrics.json`);
+    }
+});
+$("export-lrc").addEventListener("click", () => {
+    if (audio) {
+        download(toLrc(track.lines), `${audio.name}.lrc`);
+    }
 });
 
 // Volume, like the music player's: the button mutes and unmutes, the wheel moves the slider in steps of 5.
@@ -847,8 +859,8 @@ fileInput.addEventListener("change", () => {
     fileInput.value = "";
 });
 
-// Two drop targets: audio on the preview, LRC on the lines (once a song is open).
-const dropTargets = [$("drop-audio"), $("drop-lrc")];
+// Two drop targets: audio on the preview, lyrics on the lines (once a song is open).
+const dropTargets = [$("drop-audio"), $("drop-lyrics")];
 /** The drop target under a drag, if it takes files now. @param {DragEvent} event */
 function dropTargetAt(event) {
     const panel = event.target instanceof Element ? event.target.closest(".preview, .lines") : null;
@@ -861,7 +873,7 @@ function endDrag() {
 }
 document.addEventListener("dragover", event => {
     event.preventDefault();
-    $("drop-lrc").hidden = !audio;
+    $("drop-lyrics").hidden = !audio;
     document.body.classList.add("dragging");
     const target = dropTargetAt(event);
     dropTargets.forEach(other => other.classList.toggle("over", other === target));
@@ -882,8 +894,8 @@ document.addEventListener("drop", event => {
     if (!file || !target) {
         return;
     }
-    if (target.id === "drop-lrc") {
-        importLrc(file);
+    if (target.id === "drop-lyrics") {
+        openLyrics(file);
     } else {
         openFile(file);
     }

@@ -538,12 +538,13 @@
             <div class="preview-head">
                 <h2>Lines</h2>
                 <span class="spacer"></span>
-                <button id="import-lrc" type="button" class="small" disabled>Import LRC…</button>
+                <button id="open-lyrics" type="button" class="small" disabled>Open…</button>
+                <button id="save-lyrics" type="button" class="small" disabled>Save</button>
                 <button id="export-lrc" type="button" class="small" disabled>Export LRC</button>
             </div>
-            <input id="lrc-input" type="file" accept=".lrc,.txt" hidden>
+            <input id="lyrics-input" type="file" accept=".json,.lrc,.txt" hidden>
             <ol id="line-list" class="line-list"></ol>
-            <div id="drop-lrc" class="drop" hidden>Drop LRC to import</div>
+            <div id="drop-lyrics" class="drop" hidden>Drop lyrics to open</div>
         </section>
 
         <section class="panel lyrics">
