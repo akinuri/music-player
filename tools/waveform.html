@@ -26,6 +26,7 @@
             --primary: 49 94 85;
             --primary-dark: 40 79 72;
             --danger: 140 74 54;
+            --heading: 52 98 178;
             --fg: 32 44 53;
             --fg-2: 39 59 68;
             --soft: 93 112 121;
@@ -45,6 +46,7 @@
             --primary: 63 138 118;
             --primary-dark: 47 107 92;
             --danger: 224 138 108;
+            --heading: 128 168 232;
             --fg: 230 238 235;
             --fg-2: 211 223 219;
             --soft: 157 176 170;
@@ -210,6 +212,18 @@
             pointer-events: none;
         }
         .lyrics-marker[hidden] { display: none; }
+        /* An empty line (between stanzas) leaves a little space, a group heading more */
+        .lyric-blank { height: 10px; }
+        .lyric-group {
+            margin-top: 26px;
+            padding: 0 0 2px;
+            color: rgb(var(--heading));
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .lyric-group:first-child { margin-top: 0; }
         .lyric:hover { background: rgb(var(--head)); color: rgb(var(--soft)); }
         .lyric.active { color: rgb(var(--fg)); font-weight: 600; }
         .row {
@@ -229,6 +243,9 @@
         .row.active .row-text { color: rgb(var(--fg)); }
         .row-dash { color: rgb(var(--faint)); }
         .row-delete { color: rgb(var(--danger)); }
+        .row-add { color: rgb(var(--soft)); }
+        .row-text.row-group { margin-left: 0; color: rgb(var(--fg)); font-weight: 600; }
+        .row-blank { flex: 1; padding: 0 9px; color: rgb(var(--faint)); font-size: 13px; }
         .row-text { margin-left: 10px; }
         .row-time, .row-text {
             flex: 1;
@@ -455,6 +472,8 @@
         <symbol id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
         <symbol id="icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
         <symbol id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></symbol>
+        <symbol id="icon-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
+        <symbol id="icon-blank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 18h16"/><path d="M5 12h2M11 12h2M17 12h2"/></symbol>
         <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
         <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
     </svg>

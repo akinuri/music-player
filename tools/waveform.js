@@ -455,32 +455,47 @@ const track = createTrack({
     }
 });
 
-// The lines as plain lyrics: the one playing is highlighted and kept in the middle; clicking one jumps there.
+// The lines as plain lyrics, with group headings and empty lines: the one playing is highlighted and kept in the
+// middle; clicking one jumps there.
 const lyricsElement = $("lyrics");
 const lyricRows = $("lyric-rows");
 const lyricsMarker = $("lyrics-marker");
+/** @type {HTMLElement[]} one per line, in order (headings and empty lines aren't in it) */
+let lyricLines = [];
+/** What the shown lyrics were made from, to rebuild them only when that changes. */
+let shownLyricsFrom = "";
 /** @type {import("./track.js").Line | null} */
 let shownLyric = null;
 /** @param {import("./track.js").Line[]} lines */
 function showLyrics(lines) {
-    const rows = /** @type {HTMLElement[]} */ ([...lyricRows.children]);
-    lines.forEach((line, i) => {
-        let row = rows[i];
-        if (!row) {
-            row = document.createElement("p");
+    const from = JSON.stringify(lines.map(line => [line.before, line.text]));
+    if (from !== shownLyricsFrom) {
+        shownLyricsFrom = from;
+        lyricRows.replaceChildren();
+        lyricLines = lines.map((line, i) => {
+            for (const item of line.before ?? []) {
+                const extra = document.createElement("div");
+                if ("group" in item) {
+                    extra.className = "lyric-group";
+                    extra.textContent = item.group || "\u00a0";
+                } else {
+                    extra.className = "lyric-blank";
+                }
+                lyricRows.append(extra);
+            }
+            const row = document.createElement("p");
             row.className = "lyric";
-            row.addEventListener("click", () => track.seekTo(Number(row?.dataset.index)));
+            // An empty line keeps its place, so the lyrics don't jump while it's being typed.
+            row.textContent = line.text || "\u00a0";
+            row.addEventListener("click", () => track.seekTo(i));
             lyricRows.append(row);
-        }
-        row.dataset.index = String(i);
-        // An empty line keeps its place, so the lyrics don't jump while it's being typed.
-        row.textContent = line.text || "\u00a0";
-        row.classList.toggle("active", line === track.active);
-    });
-    rows.slice(lines.length).forEach(row => row.remove());
+            return row;
+        });
+    }
+    lines.forEach((line, i) => lyricLines[i]?.classList.toggle("active", line === track.active));
     const active = track.active;
     if (active && active !== shownLyric) {
-        const row = /** @type {HTMLElement | undefined} */ (lyricRows.children[lines.indexOf(active)]);
+        const row = lyricLines[lines.indexOf(active)];
         if (row) {
             const top = lyricsElement.scrollTop + row.getBoundingClientRect().top - lyricsElement.getBoundingClientRect().top;
             lyricsElement.scrollTo({ top: top - (lyricsElement.clientHeight - row.offsetHeight) / 2, behavior: "smooth" });
@@ -497,7 +512,7 @@ function showLyrics(lines) {
  */
 function showLyricsMarker() {
     const lines = track.lines;
-    const rows = /** @type {HTMLElement[]} */ ([...lyricRows.children]);
+    const rows = lyricLines;
     lyricsMarker.hidden = !audio || lines.length === 0 || rows.length !== lines.length;
     if (lyricsMarker.hidden || !audio) {
         return;

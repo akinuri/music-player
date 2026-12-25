@@ -1,29 +1,41 @@
-// The tool's own lyrics file: JSON with timed lines, each with an end time (which LRC can't hold).
+// The tool's own lyrics file: JSON with the lyrics in reading order, like a plain lyrics text. Each item is a timed
+// line, the heading of a group (a section, like "Verse 1") or an empty line:
 //
-//     { "format": "lyrics", "version": 1, "lines": [{ "start": 29.78, "end": 33.7, "text": "The lights go out" }] }
+//     { "format": "lyrics", "version": 2, "items": [
+//         {"group":"Verse 1"},
+//         {"start":29.78,"end":33.7,"text":"The lights go out"},
+//         {"blank":true},
+//         ...
+//     ] }
 //
-// Times are seconds, rounded to milliseconds. Everything else (plain text, LRC) is made from the lines.
+// Groups and empty lines have no time; they belong above the next timed line. Times are seconds, rounded to
+// milliseconds. Version 1 files (timed lines only, in "lines") still open.
 
 const FORMAT = "lyrics";
-const VERSION = 1;
+const VERSION = 2;
 /** Shortest line kept when opening, in seconds. */
 const MIN_LENGTH = 0.1;
 
-/** @typedef {{ start: number, end: number, text: string }} Line */
+/** @typedef {import("./track.js").Line} Line */
+/** @typedef {import("./track.js").Item} Item */
 
 /** @param {number} time */
 const round = time => Math.round(time * 1000) / 1000;
 
 /** @param {Line[]} lines sorted by start */
 export function toLyricsFile(lines) {
-    // One line of lyrics per line of the file, so it reads (and diffs) like the lyrics.
-    const rows = lines.map(line => "        " + JSON.stringify({ start: round(line.start), end: round(line.end), text: line.text }));
-    return `{\n    "format": "${FORMAT}",\n    "version": ${VERSION},\n    "lines": [\n${rows.join(",\n")}\n    ]\n}\n`;
+    const items = lines.flatMap(line => [
+        ...(line.before ?? []),
+        { start: round(line.start), end: round(line.end), text: line.text }
+    ]);
+    // One item per line of the file, so it reads (and diffs) like the lyrics.
+    const rows = items.map(item => "        " + JSON.stringify(item));
+    return `{\n    "format": "${FORMAT}",\n    "version": ${VERSION},\n    "items": [\n${rows.join(",\n")}\n    ]\n}\n`;
 }
 
 /**
- * The lines of a lyrics file, or null when the text isn't one. Lines are sorted, kept within the song and kept from
- * overlapping; unreadable ones are skipped.
+ * The lines of a lyrics file, or null when the text isn't one. Lines are kept within the song and kept from
+ * overlapping; unreadable items are skipped, and so are groups and empty lines after the last line.
  * @param {string} text @param {number} duration of the song, in seconds
  * @returns {Line[] | null}
  */
@@ -34,19 +46,30 @@ export function fromLyricsFile(text, duration) {
     } catch {
         return null;
     }
-    if (file?.format !== FORMAT || file.version !== VERSION || !Array.isArray(file.lines)) {
+    if (file?.format !== FORMAT) {
         return null;
     }
-    const valid = file.lines
-        .filter(line => Number.isFinite(line?.start) && Number.isFinite(line?.end) && typeof line?.text === "string")
-        .sort((a, b) => a.start - b.start);
+    const items = file.version === 2 ? file.items : file.version === 1 ? file.lines : null;
+    if (!Array.isArray(items)) {
+        return null;
+    }
     /** @type {Line[]} */
     const lines = [];
-    for (const line of valid) {
-        const start = Math.max(line.start, lines.at(-1)?.end ?? 0);
-        const end = Math.min(line.end, duration);
-        if (end - start >= MIN_LENGTH) {
-            lines.push({ start, end, text: line.text });
+    /** @type {Item[]} groups and empty lines waiting for the line below them */
+    let before = [];
+    for (const item of items) {
+        if (typeof item?.group === "string") {
+            before.push({ group: item.group });
+        } else if (item?.blank === true) {
+            before.push({ blank: true });
+        } else if (Number.isFinite(item?.start) && Number.isFinite(item?.end) && typeof item?.text === "string") {
+            const start = Math.max(item.start, lines.at(-1)?.end ?? 0);
+            const end = Math.min(item.end, duration);
+            // A line out of order or too short is dropped; what was above it stays, above the next line.
+            if (end - start >= MIN_LENGTH) {
+                lines.push(before.length ? { start, end, text: item.text, before } : { start, end, text: item.text });
+                before = [];
+            }
         }
     }
     return lines;
