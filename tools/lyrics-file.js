@@ -9,7 +9,7 @@
 //     ] }
 //
 // Groups and empty lines have no time; they belong above the next timed line. Times are seconds, rounded to
-// milliseconds. Version 1 files (timed lines only, in "lines") still open.
+// milliseconds.
 
 const FORMAT = "lyrics";
 const VERSION = 2;
@@ -46,13 +46,10 @@ export function fromLyricsFile(text, duration) {
     } catch {
         return null;
     }
-    if (file?.format !== FORMAT) {
+    if (file?.format !== FORMAT || file.version !== VERSION || !Array.isArray(file.items)) {
         return null;
     }
-    const items = file.version === 2 ? file.items : file.version === 1 ? file.lines : null;
-    if (!Array.isArray(items)) {
-        return null;
-    }
+    const items = file.items;
     /** @type {Line[]} */
     const lines = [];
     /** @type {Item[]} groups and empty lines waiting for the line below them */
