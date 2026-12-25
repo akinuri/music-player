@@ -30,6 +30,7 @@ export default {
         "faint-2": "rgb(var(--c-faint-2) / <alpha-value>)",
         "deep": "rgb(var(--c-deep) / <alpha-value>)",
         "deep-2": "rgb(var(--c-deep-2) / <alpha-value>)",
+        "heading": "rgb(var(--c-heading) / <alpha-value>)",
         "forest": "rgb(var(--c-forest) / <alpha-value>)",
         "on-primary": "rgb(var(--c-on-primary) / <alpha-value>)",
         "bd": "rgb(var(--c-bd) / <alpha-value>)",

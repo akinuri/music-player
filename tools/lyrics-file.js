@@ -11,6 +11,8 @@
 // Groups and empty lines have no time; they belong above the next timed line. Times are seconds, rounded to
 // milliseconds.
 
+import { readLyricsFile } from "../src/lyrics.js";
+
 const FORMAT = "lyrics";
 const VERSION = 2;
 /** Shortest line kept when opening, in seconds. */
@@ -34,42 +36,32 @@ export function toLyricsFile(lines) {
 }
 
 /**
- * The lines of a lyrics file, or null when the text isn't one. Lines are kept within the song and kept from
- * overlapping; unreadable items are skipped, and so are groups and empty lines after the last line.
+ * The lines of a lyrics file, or null when the text isn't one. The music player reads the same files, so the reading is
+ * shared (src/lyrics.js); here lines are also kept within the song.
  * @param {string} text @param {number} duration of the song, in seconds
  * @returns {Line[] | null}
  */
 export function fromLyricsFile(text, duration) {
-    let file;
-    try {
-        file = JSON.parse(text);
-    } catch {
+    const lines = readLyricsFile(text);
+    if (!lines) {
         return null;
     }
-    if (file?.format !== FORMAT || file.version !== VERSION || !Array.isArray(file.items)) {
-        return null;
-    }
-    const items = file.items;
+    // A line past the end of the song is shortened, or dropped if too little is left; what was above it moves down.
     /** @type {Line[]} */
-    const lines = [];
-    /** @type {Item[]} groups and empty lines waiting for the line below them */
-    let before = [];
-    for (const item of items) {
-        if (typeof item?.group === "string") {
-            before.push({ group: item.group });
-        } else if (item?.blank === true) {
-            before.push({ blank: true });
-        } else if (Number.isFinite(item?.start) && Number.isFinite(item?.end) && typeof item?.text === "string") {
-            const start = Math.max(item.start, lines.at(-1)?.end ?? 0);
-            const end = Math.min(item.end, duration);
-            // A line out of order or too short is dropped; what was above it stays, above the next line.
-            if (end - start >= MIN_LENGTH) {
-                lines.push(before.length ? { start, end, text: item.text, before } : { start, end, text: item.text });
-                before = [];
-            }
+    const kept = [];
+    /** @type {Item[]} */
+    let carried = [];
+    for (const line of lines) {
+        const before = [...carried, ...(line.before ?? [])];
+        const end = Math.min(line.end, duration);
+        if (end - line.start < MIN_LENGTH) {
+            carried = before;
+            continue;
         }
+        kept.push(before.length ? { start: line.start, end, text: line.text, before } : { start: line.start, end, text: line.text });
+        carried = [];
     }
-    return lines;
+    return kept;
 }
 
 /**

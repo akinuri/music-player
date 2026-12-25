@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeLyricIndex, decodeText, DEFAULT_LYRICS_FORMAT, formatOffset, isLyricsFile, lyricsFormat, parseLyrics, roundOffset } from "../src/lyrics.js";
+import { activeLyricIndex, decodeText, DEFAULT_LYRICS_FORMAT, formatOffset, isLyricsFile, lyricsBaseName, lyricsFormat, parseLyrics, parseLyricsFile, readLyricsFile, roundOffset } from "../src/lyrics.js";
 
 test("plain lyrics keep their lines, including blank stanza breaks", () => {
   assert.deepEqual(parseLyrics("One\r\nTwo\n\nThree"), {
@@ -34,6 +34,53 @@ test("finds the line playing at a given time", () => {
   assert.equal(activeLyricIndex(lines, 300), 2);
 });
 
+test("a line with an end stops playing there, until the next one starts", () => {
+  const lines = [{ time: 5, end: 8 }, { time: 10, end: 12 }];
+  assert.equal(activeLyricIndex(lines, 7.9), 0);
+  assert.equal(activeLyricIndex(lines, 8), -1);
+  assert.equal(activeLyricIndex(lines, 10), 1);
+  assert.equal(activeLyricIndex(lines, 12), -1);
+});
+
+test("a .lyrics.json file gives its lines with the groups and empty lines above them", () => {
+  const file = JSON.stringify({ format: "lyrics", version: 2, items: [
+    { group: "Verse 1" },
+    { start: 1, end: 2, text: "One" },
+    { blank: true },
+    { start: 2, end: 3, text: "Two" },
+    { group: "Outro" }
+  ] });
+  assert.deepEqual(readLyricsFile(file), [
+    { start: 1, end: 2, text: "One", before: [{ group: "Verse 1" }] },
+    { start: 2, end: 3, text: "Two", before: [{ blank: true }] }
+  ]);
+  assert.deepEqual(parseLyricsFile(file), { synced: true, lines: [
+    { time: 1, end: 2, text: "One", before: [{ group: "Verse 1" }] },
+    { time: 2, end: 3, text: "Two", before: [{ blank: true }] }
+  ] });
+});
+
+test("a .lyrics.json line that overlaps the one before starts after it, or goes, leaving its group to the next", () => {
+  const file = JSON.stringify({ format: "lyrics", version: 2, items: [
+    { start: 1, end: 5, text: "A" },
+    { group: "Chorus" },
+    { start: 2, end: 5.05, text: "Hidden" },
+    { start: 4, end: 7, text: "B" },
+    { start: "x", end: 9, text: "Bad" }
+  ] });
+  assert.deepEqual(readLyricsFile(file), [
+    { start: 1, end: 5, text: "A" },
+    { start: 5, end: 7, text: "B", before: [{ group: "Chorus" }] }
+  ]);
+});
+
+test("text that isn't a .lyrics.json file reads as no lyrics", () => {
+  assert.equal(readLyricsFile("[00:01.00] LRC"), null);
+  assert.equal(readLyricsFile(JSON.stringify({ format: "lyrics", version: 1, lines: [] })), null);
+  assert.equal(readLyricsFile(JSON.stringify({ format: "other", version: 2, items: [] })), null);
+  assert.deepEqual(parseLyricsFile("nope"), { synced: false, lines: [] });
+});
+
 test("decodes text files as UTF-8, UTF-16 with BOM, or Windows-1252", () => {
   assert.equal(decodeText(new TextEncoder().encode("\ufeffCafé")), "Café");
   assert.equal(decodeText(new Uint8Array([0xff, 0xfe, 0x48, 0x00, 0xe9, 0x00])), "Hé");
@@ -44,6 +91,7 @@ test("decodes text files as UTF-8, UTF-16 with BOM, or Windows-1252", () => {
 test("lyrics formats are looked up by id, falling back to the default for unknown or missing ids", () => {
   assert.equal(lyricsFormat("txt").extension, ".txt");
   assert.equal(lyricsFormat("lrc").extension, ".lrc");
+  assert.equal(lyricsFormat("json").extension, ".lyrics.json");
   assert.equal(lyricsFormat("nope").id, DEFAULT_LYRICS_FORMAT);
   assert.equal(lyricsFormat(null).id, DEFAULT_LYRICS_FORMAT);
 });
@@ -53,6 +101,13 @@ test("lyrics files are recognised by any format's extension, case-insensitively"
   assert.equal(isLyricsFile("05 - Clocks.TXT"), true);
   assert.equal(isLyricsFile("05 - Clocks.txt2"), false);
   assert.equal(isLyricsFile("playlists.json"), false);
+  assert.equal(isLyricsFile("05 - Clocks.lyrics.json"), true);
+});
+
+test("a lyrics file's base name drops its whole format extension, to match the track", () => {
+  assert.equal(lyricsBaseName("05 - Clocks.lyrics.json"), "05 - clocks");
+  assert.equal(lyricsBaseName("05 - Clocks.LRC"), "05 - clocks");
+  assert.equal(lyricsBaseName("05 - Clocks.txt"), "05 - clocks");
 });
 
 test("lyrics offsets round to tenths without drift and read with a sign", () => {

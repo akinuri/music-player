@@ -26,6 +26,42 @@ export function parseLyrics(text) {
   return { synced: false, lines: rows.map(row => ({ time: null, text: row.trim() })) };
 }
 
+// A .lyrics.json file, as the waveform tool (tools/waveform.html) saves it: lines in reading order, each with a start
+// and an end, and groups (headed sections like "Verse 1") and empty lines between them, which have no time:
+//   { "format": "lyrics", "version": 2, "items": [{ "group": "Verse 1" }, { "start": 29.5, "end": 33.1, "text": "…" }, { "blank": true }, …] }
+// Returns the timed lines, each with the groups and empty lines above it in `before`, or null when the text isn't such a
+// file. A line that overlaps the one before it is moved to start after it, and dropped if that leaves under 0.1 s;
+// what was above a dropped line stays, above the next one. Groups and empty lines after the last line are left out.
+export function readLyricsFile(text) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (file?.format !== "lyrics" || file.version !== 2 || !Array.isArray(file.items)) return null;
+  const lines = [];
+  let before = [];
+  for (const item of file.items) {
+    if (typeof item?.group === "string") before.push({ group: item.group });
+    else if (item?.blank === true) before.push({ blank: true });
+    else if (Number.isFinite(item?.start) && Number.isFinite(item?.end) && typeof item?.text === "string") {
+      const start = Math.max(item.start, lines.at(-1)?.end ?? 0);
+      if (item.end - start < 0.1) continue;
+      lines.push(before.length ? { start, end: item.end, text: item.text, before } : { start, end: item.end, text: item.text });
+      before = [];
+    }
+  }
+  return lines;
+}
+
+// A .lyrics.json file as synced lines like parseLyrics gives, keeping each line's end and what's above it.
+export function parseLyricsFile(text) {
+  const lines = readLyricsFile(text);
+  if (!lines?.length) return { synced: false, lines: [] };
+  return { synced: true, lines: lines.map(({ start, end, text, before }) => (before ? { time: start, end, text, before } : { time: start, end, text })) };
+}
+
 // Text files may be UTF-8, UTF-16 (with BOM) or a legacy Windows code page; this picks the right decoding.
 export function decodeText(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -42,7 +78,9 @@ export function decodeText(buffer) {
 // Adding a format is one entry here; `parse` turns the file's text into { synced, lines } like parseLyrics.
 export const LYRICS_FORMATS = [
   { id: "lrc", extension: ".lrc", parse: parseLyrics },
-  { id: "txt", extension: ".txt", parse: parseLyrics }
+  { id: "txt", extension: ".txt", parse: parseLyrics },
+  // Made with the waveform tool, which edits it; the tag editor leaves it alone.
+  { id: "json", extension: ".lyrics.json", parse: parseLyricsFile, editable: false }
 ];
 export const DEFAULT_LYRICS_FORMAT = "lrc";
 
@@ -54,6 +92,13 @@ export function lyricsFormat(id) {
 export function isLyricsFile(name, formats = LYRICS_FORMATS) {
   const lower = name.toLowerCase();
   return formats.some(format => lower.endsWith(format.extension));
+}
+
+// A lyrics file's name without its format's extension, lowercased, to match it to a track ("Song.lyrics.json" → "song").
+export function lyricsBaseName(name, formats = LYRICS_FORMATS) {
+  const lower = name.toLocaleLowerCase();
+  const format = formats.find(item => lower.endsWith(item.extension));
+  return format ? lower.slice(0, -format.extension.length) : lower.replace(/\.[^.]*$/, "");
 }
 
 // A lyrics offset in seconds, kept to tenths so repeated steps don't drift (0.1 + 0.2…).
@@ -68,9 +113,9 @@ export function formatOffset(seconds) {
   return `${value > 0 ? "+" : value < 0 ? "−" : "±"}${Math.abs(value).toFixed(1)} s`;
 }
 
-// Index of the synced line playing at `time`, or -1 before the first line.
+// Index of the synced line playing at `time`, or -1 before the first line, and after a line's end when it has one.
 export function activeLyricIndex(lines, time) {
   let index = -1;
   for (let i = 0; i < lines.length && lines[i].time <= time; i++) index = i;
-  return index;
+  return index >= 0 && lines[index].end !== undefined && time >= lines[index].end ? -1 : index;
 }

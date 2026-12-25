@@ -3,7 +3,7 @@ import { readLyrics, readMetadata, readTags } from "./metadata.js";
 import { readCover, readFields, readId3v1, tagLength, TagWriteError, writeTags } from "./id3.js";
 import { describeMedia, formatBytes, mediaInfoText } from "./mediainfo.js";
 import { Covers } from "./covers.js";
-import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
+import { activeLyricIndex, decodeText, formatOffset, isLyricsFile, LYRICS_FORMATS, lyricsBaseName, lyricsFormat, parseLyrics, roundOffset } from "./lyrics.js";
 import { loadLibrary, saveLibrary, deleteLibrary, loadSavedPlaylists, saveSavedPlaylist, deleteSavedPlaylist, loadLoudness, saveLoudness } from "./storage.js";
 import { measureLoudness, normalizationGain } from "./loudness.js";
 import { Playback } from "./playback.js";
@@ -695,6 +695,8 @@ function renderSources() {
 const lyricsCache = new Map();
 let lyricsShown = null;
 let lyricsActive = -1;
+// One element per lyric line, in order (group headings and empty lines aren't in it).
+let lyricsRows = [];
 let lyricsUserScrolledAt = 0;
 // Which lyrics file format is looked for next to tracks (see LYRICS_FORMATS).
 let lyricsFormatId = lyricsFormat(null).id;
@@ -754,7 +756,20 @@ function renderLyrics() {
     lyricsShown = entry;
     lyricsActive = -1;
     const lines = entry?.status === "ready" ? entry.lines : [];
-    elements["lyrics-lines"].replaceChildren(...lines.map(line => {
+    // A .lyrics.json file's groups show as headings and its empty lines as a little space, as in the waveform tool:
+    // more space before a group than between stanzas.
+    const extras = [];
+    lyricsRows = lines.map(line => {
+      for (const item of line.before ?? []) {
+        const extra = document.createElement("div");
+        if ("group" in item) {
+          extra.className = "mt-6 pb-0.5 text-xs font-semibold uppercase tracking-wide text-heading first:mt-0";
+          extra.textContent = item.group || "\u00a0";
+        } else {
+          extra.className = "h-2.5";
+        }
+        extras.push(extra);
+      }
       const row = document.createElement("p");
       row.textContent = line.text || "\u00a0";
       if (entry.synced) {
@@ -763,8 +778,10 @@ function renderLyrics() {
       } else {
         row.className = "text-fg-2";
       }
+      extras.push(row);
       return row;
-    }));
+    });
+    elements["lyrics-lines"].replaceChildren(...extras);
     elements["lyrics-lines"].scrollTop = 0;
     const message = !path ? "Play a track to see its lyrics."
       : !entry || entry.status === "loading" ? "Loading lyrics…"
@@ -829,7 +846,7 @@ elements["lyrics-offset-value"].addEventListener("wheel", event => {
 function highlightLyric(lines) {
   const index = activeLyricIndex(lines, (player.audio.currentTime || 0) + 0.2 - lyricsOffset(player.path));
   if (index === lyricsActive) return;
-  const rows = elements["lyrics-lines"].children;
+  const rows = lyricsRows;
   rows[lyricsActive]?.classList.remove("!text-deep", "font-semibold");
   lyricsActive = index;
   const row = rows[index];
@@ -2203,7 +2220,7 @@ function registerDrop(found, texts) {
     const key = `drop:${crypto.randomUUID().slice(0, 8)}/${item.label}`;
     const name = item.relative.split("/").pop();
     // Every format is kept, so switching the lyrics format still finds the matching one.
-    const lyricsFiles = item.file ? texts.filter(text => baseName(text.name) === baseName(name)) : [];
+    const lyricsFiles = item.file ? texts.filter(text => lyricsBaseName(text.name) === baseName(name)) : [];
     dropped.set(key, { ...item, lyricsFiles, track: { path: key, title: name.replace(/\.[^.]*$/, ""), artist: "", album: "", trackNumber: null, year: null, duration: null } });
     return key;
   });
@@ -2961,7 +2978,9 @@ function setUpDialog(dialog, handle, { keepOpen = false } = {}) {
 
 // A simple tag editor for library MP3s: title, artist, album, genre, track number, year and lyrics, written into the
 // file's ID3 tag (other tag data such as cover art is kept). The library entry is then updated from the saved file.
-// It also edits the lyrics files next to the track (one tab per format in LYRICS_FORMATS), which aren't tags.
+// It also edits the lyrics files next to the track (one tab per format in TAG_FILE_FORMATS), which aren't tags.
+// Lyrics file formats edited as text in the tag editor (a .lyrics.json is edited in the waveform tool).
+const TAG_FILE_FORMATS = LYRICS_FORMATS.filter(format => format.editable !== false);
 const TAG_FIELDS = ["title", "artist", "album", "genre", "trackNumber", "year", "albumArtist", "composer", "lyricist", "copyright", "discNumber", "comment", "lyrics"];
 // Fields read straight from the tag rather than through jsmediatags (which doesn't know them, or reads them oddly).
 const TAG_OWN_FIELDS = ["genre", "albumArtist", "composer", "lyricist", "copyright", "discNumber", "comment", "lyrics"];
@@ -3020,7 +3039,7 @@ async function openTagEditor(path) {
   const original = Object.fromEntries(TAG_FIELDS.map(field => [field, values[field] === null || values[field] === undefined ? "" : String(values[field])]));
   // The lyrics files: where each is (or would be created), its text, and whether it used Windows line breaks.
   const files = {};
-  for (const format of LYRICS_FORMATS) {
+  for (const format of TAG_FILE_FORMATS) {
     let entry = null;
     if (target.folder) {
       try {
@@ -3063,7 +3082,7 @@ async function saveTags() {
     if (value !== editing.original[field]) changes[field] = value;
   }
   if (editing.cover.current !== editing.cover.original) changes.cover = editing.cover.current && { mime: editing.cover.current.mime, data: editing.cover.current.data };
-  const fileChanges = LYRICS_FORMATS.filter(format => editing.files[format.id] && lyricsFileBox(format).value !== editing.files[format.id].text);
+  const fileChanges = TAG_FILE_FORMATS.filter(format => editing.files[format.id] && lyricsFileBox(format).value !== editing.files[format.id].text);
   // An ID3v1 tag is dropped on save (see renderTagV1), so the file is rewritten for that alone.
   const tagsChanged = Object.keys(changes).length > 0 || !!editing.v1;
   if (!tagsChanged && !fileChanges.length) {
@@ -3340,7 +3359,7 @@ $("tag-form").addEventListener("invalid", event => {
 }, true);
 // A tab per lyrics file format, made like the Lyrics tab and placed after it, so a new format gets its own.
 let previousTab = $("tag-tab-lyrics");
-for (const format of LYRICS_FORMATS) {
+for (const format of TAG_FILE_FORMATS) {
   const tab = $("tag-tab-lyrics").cloneNode();
   Object.assign(tab, { id: `tag-tab-file-${format.id}`, textContent: `${format.extension} file` });
   tab.dataset.tagTab = `file-${format.id}`;

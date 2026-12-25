@@ -38,6 +38,7 @@ button {
   --c-faint-2: 163 176 180;
   --c-deep: 40 79 72;
   --c-deep-2: 70 104 95;
+  --c-heading: 52 98 178;
   --c-forest: 37 79 61;
   --c-on-primary: 255 255 255;
   --c-bd: 214 224 223;
@@ -85,6 +86,7 @@ button {
   --c-faint-2: 102 121 122;
   --c-deep: 143 208 185;
   --c-deep-2: 127 184 162;
+  --c-heading: 128 168 232;
   --c-forest: 166 220 192;
   --c-on-primary: 255 255 255;
   --c-bd: 42 58 60;
