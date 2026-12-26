@@ -61,8 +61,8 @@ const LAYERED = ["highs", "mids", "bass"];
 const LANE_GAP = 2;
 const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)" };
 
-/** @type {{ band: keyof BANDS | "color", expanded: boolean } & Record<keyof SETTINGS, number>} */
-const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false };
+/** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center" } & Record<keyof SETTINGS, number>} */
+const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left" };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
@@ -72,6 +72,9 @@ try {
     }
     if (!(settings.band in BANDS) && settings.band !== "color") {
         settings.band = "all";
+    }
+    if (settings.align !== "center") {
+        settings.align = "left";
     }
 } catch {
     // Unreadable settings: keep the defaults.
@@ -669,6 +672,28 @@ function showExpanded() {
     button.querySelector("use")?.setAttribute("href", settings.expanded ? "#icon-collapse" : "#icon-expand");
     showLyricsMarker();
 }
+// Lyrics left-aligned or centred, like the music player's.
+function showAlign() {
+    $("lyrics").classList.toggle("centered", settings.align === "center");
+    for (const button of $("lyrics-align").querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(button.dataset.align === settings.align));
+    }
+}
+$("lyrics-align").addEventListener("click", event => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button || button.dataset.align === settings.align) {
+        return;
+    }
+    settings.align = button.dataset.align === "center" ? "center" : "left";
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+        // Not remembered, still applied.
+    }
+    showAlign();
+});
+showAlign();
+
 $("expand-lyrics").addEventListener("click", () => {
     settings.expanded = !settings.expanded;
     try {
