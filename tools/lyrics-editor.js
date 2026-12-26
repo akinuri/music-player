@@ -134,6 +134,9 @@ async function openFile(file) {
     if (loading) {
         return false;
     }
+    if (hasUnsavedLines() && !confirm("Open another song? The changes to the lines aren't saved.")) {
+        return false;
+    }
     loading = true;
     showState("loading", file.name);
     try {
@@ -164,6 +167,7 @@ async function openFile(file) {
         songFile = null;
         $("save-lyrics").title = "Open the song from the music player to save next to it";
         track.clear();
+        markSaved();
         showState("none");
         saveButton.disabled = false;
         $("open-lyrics").disabled = false;
@@ -587,6 +591,7 @@ async function openLyrics(file) {
         return;
     }
     track.replace(lines);
+    markSaved();
 }
 /** @param {string} text @param {string} name */
 function download(text, name) {
@@ -596,6 +601,21 @@ function download(text, name) {
     link.click();
     URL.revokeObjectURL(link.href);
 }
+// Unsaved changes: the lines as they were last opened, saved or downloaded. Leaving the page (closing the tab, or the
+// music player opening another song in it) asks first when they differ.
+let savedLines = "[]";
+function markSaved() {
+    savedLines = JSON.stringify(track.lines);
+}
+function hasUnsavedLines() {
+    return JSON.stringify(track.lines) !== savedLines;
+}
+window.addEventListener("beforeunload", event => {
+    if (hasUnsavedLines()) {
+        event.preventDefault();
+    }
+});
+
 /** @type {WeakMap<HTMLElement, number>} */
 const feedbackTimers = new WeakMap();
 /**
@@ -628,6 +648,7 @@ $("save-lyrics").addEventListener("click", async () => {
         const channel = new BroadcastChannel("lyrics-editor");
         channel.postMessage({ saved: libraryTrack });
         channel.close();
+        markSaved();
         showFeedback(button, "done");
     } catch {
         showFeedback(button, "failed");
@@ -636,6 +657,7 @@ $("save-lyrics").addEventListener("click", async () => {
 $("download-lyrics").addEventListener("click", () => {
     if (audio) {
         download(toLyricsFile(track.lines), `${audio.name}.lyrics.json`);
+        markSaved();
     }
 });
 // Full height: the lyrics card takes the whole height on the right, the preview and the lines share the left.
