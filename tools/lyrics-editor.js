@@ -609,6 +609,10 @@ $("save-lyrics").addEventListener("click", async () => {
         const writable = await target.createWritable();
         await writable.write(toLyricsFile(track.lines));
         await writable.close();
+        // The music player reads the file again.
+        const channel = new BroadcastChannel("lyrics-editor");
+        channel.postMessage({ saved: libraryTrack });
+        channel.close();
         button.textContent = "Saved";
     } catch {
         button.textContent = "Couldn't save";

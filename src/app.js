@@ -954,7 +954,14 @@ elements["lyrics-format"].addEventListener("click", event => {
 });
 renderLyricsFormat();
 
-// The lyrics editor (tools/lyrics-editor.html) opens a track from the library, in one tab that's reused.
+// The lyrics editor (tools/lyrics-editor.html) opens a track from the library, in one tab that's reused. When it saves
+// a track's lyrics file it says so, and they're read again.
+new BroadcastChannel("lyrics-editor").addEventListener("message", event => {
+  const path = event.data?.saved;
+  if (typeof path !== "string" || !lyricsCache.has(path)) return;
+  lyricsCache.delete(path);
+  if (currentView === "lyrics") renderLyrics();
+});
 function openLyricsEditor(path) {
   window.open(`./tools/lyrics-editor.html?track=${encodeURIComponent(path)}`, "lyrics-editor");
 }
