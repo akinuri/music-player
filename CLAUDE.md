@@ -10,7 +10,7 @@ A static, client-side music player for a local audio collection (no backend). It
 
 ```sh
 npm install
-npm run build                       # Tailwind -> dist/styles.css, esbuild -> dist/app.js and dist/terrain.js (all minified)
+npm run build                       # Tailwind -> dist/styles.css, esbuild -> dist/app.js, dist/terrain.js and dist/lyrics-editor-tooltips.js/.css (all minified)
 npm test                            # node --test (runs test/*.test.js)
 node --test test/playlists.test.js  # one test file
 node --test --test-name-pattern="restoring" test/playback.test.js  # one test by name

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tailwindcss -i ./src/styles.css -o ./dist/styles.css --minify && esbuild src/app.js --bundle --format=esm --outfile=dist/app.js --minify && esbuild src/terrain.js --bundle --format=esm --outfile=dist/terrain.js --minify",
+    "build": "tailwindcss -i ./src/styles.css -o ./dist/styles.css --minify && esbuild src/app.js --bundle --format=esm --outfile=dist/app.js --minify && esbuild src/terrain.js --bundle --format=esm --outfile=dist/terrain.js --minify && esbuild tools/tooltips.js --bundle --format=esm --outfile=dist/lyrics-editor-tooltips.js --minify",
     "test": "node --test"
   },
   "dependencies": {

@@ -13,6 +13,7 @@
             document.documentElement.classList.toggle("dark", dark);
         })();
     </script>
+    <link rel="stylesheet" href="../dist/lyrics-editor-tooltips.css">
     <style>
         /* Colours from the music player's palette (src/styles.css). */
         :root {
@@ -34,6 +35,9 @@
             --bd: 214 224 223;
             --bd-in: 190 203 208;
             --bd-acc: 171 200 187;
+            --tip: 34 52 59;
+            --tip-text: 243 247 246;
+            --tip-border: 34 52 59;
         }
         :root.dark {
             color-scheme: dark;
@@ -54,7 +58,23 @@
             --bd: 42 58 60;
             --bd-in: 58 78 80;
             --bd-acc: 63 107 93;
+            --tip: 42 59 63;
+            --tip-text: 230 238 235;
+            --tip-border: 63 85 88;
         }
+
+        /* Tooltips, as in the music player */
+        .tippy-box[data-theme~="app"] {
+            background-color: rgb(var(--tip));
+            color: rgb(var(--tip-text));
+            font-size: 13px;
+            line-height: 1.35;
+            border-radius: 6px;
+            box-shadow: 0 6px 18px rgb(23 39 44 / 0.22);
+            border: 1px solid rgb(var(--tip-border));
+        }
+        .tippy-box[data-theme~="app"] > .tippy-content { padding: 0.3rem 0.55rem; }
+        .tippy-box[data-theme~="app"] > .tippy-arrow { color: rgb(var(--tip)); }
 
         * { box-sizing: border-box; }
         html, body { height: 100%; }

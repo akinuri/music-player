@@ -9,6 +9,9 @@ import { scrollSmoothly } from "../src/scroll.js";
 import { loadLibrary } from "../src/storage.js";
 import { migrateLibrary, splitKey } from "../src/sources.js";
 import { findSibling, findSiblingFile, getTrackFile } from "../src/filesystem.js";
+import { initTooltips } from "../dist/lyrics-editor-tooltips.js";
+
+initTooltips();
 
 // Kept from when the tool was called Waveform, so saved settings stay.
 const SETTINGS_KEY = "waveform-tool";
