@@ -153,7 +153,7 @@ async function openFile(file) {
         view.end = duration;
         $("file-name").textContent = audio.name;
         $("file-duration").textContent = clock(duration);
-        $("file").hidden = false;
+        delete $("file").dataset.empty;
         $("file").title = file.name;
         player.pause();
         URL.revokeObjectURL(player.src);

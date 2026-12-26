@@ -62,7 +62,7 @@
             margin: 0;
             padding: 12px 12px calc(2vh + 2rem);
             display: grid;
-            grid-template-rows: auto 1fr;
+            grid-template-rows: minmax(0, 1fr);
             gap: 12px;
             background: rgb(var(--page));
             color: rgb(var(--fg));
@@ -77,12 +77,14 @@
             box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
         }
 
-        /* Top bar */
-        header {
+        /* Name, the open song and Open, at the top of the settings */
+        .intro {
             display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 8px 8px 8px 14px;
+            flex-direction: column;
+            gap: 10px;
+            margin: 0 -16px 14px;
+            padding: 0 16px 14px;
+            border-bottom: 1px solid rgb(var(--bd));
         }
         .brand {
             display: flex;
@@ -102,10 +104,12 @@
             background: rgb(var(--tint));
             color: rgb(var(--fg-2));
         }
-        .file[hidden] { display: none; }
+        .file[data-empty] { color: rgb(var(--faint)); }
         .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .file-duration { color: rgb(var(--soft)); font-variant-numeric: tabular-nums; }
         .spacer { flex: 1; }
+        button.wide { justify-content: center; width: 100%; }
+        button.save-image { margin-bottom: 10px; }
         button {
             display: inline-flex;
             align-items: center;
@@ -519,20 +523,18 @@
         <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
     </svg>
 
-    <header class="panel">
-        <div class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</div>
-        <div id="file" class="file" hidden>
-            <span id="file-name" class="file-name"></span>
-            <span id="file-duration" class="file-duration"></span>
-        </div>
-        <span class="spacer"></span>
-        <button id="open" type="button"><svg><use href="#icon-open"/></svg>Open audio…</button>
-        <button id="save" type="button" class="primary" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
-        <input id="file-input" type="file" accept="audio/*" hidden>
-    </header>
 
     <main>
         <section class="panel settings">
+            <div class="intro">
+                <div class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</div>
+                <div id="file" class="file" data-empty>
+                    <span id="file-name" class="file-name">No song open</span>
+                    <span id="file-duration" class="file-duration"></span>
+                </div>
+                <button id="open" type="button" class="wide"><svg><use href="#icon-open"/></svg>Open audio…</button>
+                <input id="file-input" type="file" accept="audio/*" hidden>
+            </div>
             <h2>Waveform</h2>
             <div class="setting">
                 <span class="setting-head">Range <output id="band-value"></output></span>
@@ -561,6 +563,7 @@
                 <span class="setting-head">Wave height <output id="wave-value"></output></span>
                 <input id="wave" type="range" min="30" max="400" step="10">
             </label>
+            <button id="save" type="button" class="wide save-image" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
         </section>
 
         <div class="column">
