@@ -21,6 +21,16 @@ Requires a Chromium-based browser (File System Access API) over HTTPS or localho
 - **Installable:** install it as an app (the browser's install button, or right-click → Install app) to open it in its own window from the Start menu. It starts offline too, from a copy kept by its service worker. Installed, it can open audio files (Open with → Music player, or set it as the default): they play at once, like music dropped on the current playlist.
 - **Deep links:** the current view is kept in the address, so reloads and the back button work.
 
+## Lyrics editor
+
+`tools/lyrics-editor.html` times lyrics against the song's waveform: each line gets a start and end, and lines can be grouped under headings (Verse, Chorus…). Open it from a playing track (Edit in the Lyrics view) or a track's right-click menu (Edit lyrics). Save writes a `.lyrics.json` next to the song, and the player shows it right away. It can also export an `.lrc` and save the waveform as a PNG.
+
+**Vocals lane:** to see where the singing is, split the song with [Demucs](https://github.com/adefossez/demucs) and drop the `vocals.wav` on the Vocals setting. It's drawn under the waveform.
+
+```sh
+python -m demucs --two-stems=vocals "song.mp3"   # writes separated/htdemucs/song/vocals.wav
+```
+
 ## Notes
 
 - Tags (title, artist, album, track number, year) come from the MP3 files. Rescan older libraries to pick up track numbers and years.
@@ -43,7 +53,7 @@ npm install
 npm run build
 ```
 
-Serve the project root with any static server (for example `npx serve .`). To publish, deploy `index.html`, `dist/`, `manifest.webmanifest`, `sw.js` and `icons/` together.
+Serve the project root with any static server (for example `npx serve .`). To publish, deploy `index.html`, `dist/`, `src/`, `tools/`, `manifest.webmanifest`, `sw.js` and `icons/` together (the lyrics editor loads `src/` modules unbuilt).
 
 ## Test
 
