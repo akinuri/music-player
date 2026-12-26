@@ -106,6 +106,8 @@
             align-self: start;
             min-width: 0;
         }
+        /* In a short window it runs past the bottom (the page scrolls) rather than squeezing its cards */
+        .sidebar > * { flex-shrink: 0; }
         .intro {
             display: flex;
             flex-direction: column;
@@ -164,6 +166,7 @@
         main {
             display: grid;
             grid-template-columns: 260px 1fr;
+            grid-template-rows: minmax(0, 1fr);
             gap: 12px;
             min-height: 0;
         }
@@ -474,6 +477,16 @@
         /* Icon buttons, as tall as a small button */
         .segmented.compact { margin-top: 0; }
         .segmented.compact button { flex: none; width: 30px; height: 26px; }
+        /* Theme, shared with the music player; under the left cards like its own */
+        .segmented.theme-switch {
+            align-self: flex-start;
+            margin-top: 0;
+            border-radius: 8px;
+            background: rgb(var(--surface));
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+        }
+        .segmented.theme-switch button { flex: none; width: 36px; height: 34px; }
+        .segmented.theme-switch svg { width: 20px; height: 20px; }
         button.small { height: 28px; padding: 0 10px; font-size: 13px; }
         .viewer {
             position: relative;
@@ -575,6 +588,9 @@
         <symbol id="icon-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
         <symbol id="icon-align-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
         <symbol id="icon-align-center" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M5.5 18h13"/></symbol>
+        <symbol id="icon-theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+        <symbol id="icon-theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+        <symbol id="icon-theme-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
         <symbol id="icon-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
         <symbol id="icon-blank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 18h16"/><path d="M5 12h2M11 12h2M17 12h2"/></symbol>
         <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
@@ -624,6 +640,11 @@
             </label>
             <button id="save" type="button" class="wide save-image" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
         </section>
+        <div id="theme-switch" class="segmented theme-switch" role="group" aria-label="Theme">
+            <button type="button" data-theme-option="light" aria-label="Light theme" title="Light theme"><svg><use href="#icon-theme-light"/></svg></button>
+            <button type="button" data-theme-option="dark" aria-label="Dark theme" title="Dark theme"><svg><use href="#icon-theme-dark"/></svg></button>
+            <button type="button" data-theme-option="system" aria-label="Match system theme" title="Match system theme"><svg><use href="#icon-theme-system"/></svg></button>
+        </div>
         </div>
 
         <div class="column">

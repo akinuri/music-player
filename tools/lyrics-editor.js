@@ -10,6 +10,7 @@ import { loadLibrary } from "../src/storage.js";
 import { migrateLibrary, splitKey } from "../src/sources.js";
 import { findSibling, findSiblingFile, getTrackFile } from "../src/filesystem.js";
 import { initTooltips } from "../dist/lyrics-editor-tooltips.js";
+import { currentPreference, initTheme, setPreference } from "../src/theme.js";
 
 initTooltips();
 
@@ -914,7 +915,20 @@ document.addEventListener("keydown", event => {
     }
 });
 new ResizeObserver(schedulePreview).observe(canvas);
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", schedulePreview);
+
+// Theme: the music player's own choice (light, dark or the system's), so both follow one setting.
+const themeButtons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll("[data-theme-option]")]);
+function showTheme() {
+    for (const button of themeButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.themeOption === currentPreference()));
+    }
+    schedulePreview();
+}
+for (const button of themeButtons) {
+    button.addEventListener("click", () => setPreference(button.dataset.themeOption));
+}
+document.addEventListener("themechange", showTheme);
+initTheme();
 
 /** The whole song at the saved-image settings: wave, then the time axis under it. */
 function renderImage() {
