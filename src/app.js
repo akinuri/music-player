@@ -808,7 +808,7 @@ function renderLyrics() {
     lyricsShown = entry;
     lyricsActive = -1;
     const lines = entry?.status === "ready" ? entry.lines : [];
-    // A .lyrics.json file's groups show as headings and its empty lines as a little space, as in the waveform tool:
+    // A .lyrics.json file's groups show as headings and its empty lines as a little space, as in the lyrics editor:
     // more space before a group than between stanzas.
     const extras = [];
     lyricsRows = lines.map(line => {
@@ -954,9 +954,9 @@ elements["lyrics-format"].addEventListener("click", event => {
 });
 renderLyricsFormat();
 
-// The lyrics tool (tools/waveform.html) opens the playing track from the library, in one tab that's reused.
+// The lyrics editor (tools/lyrics-editor.html) opens the playing track from the library, in one tab that's reused.
 elements["lyrics-edit"].addEventListener("click", () => {
-  if (player.path) window.open(`./tools/waveform.html?track=${encodeURIComponent(player.path)}`, "lyrics-tool");
+  if (player.path) window.open(`./tools/lyrics-editor.html?track=${encodeURIComponent(player.path)}`, "lyrics-editor");
 });
 
 // Left or centred lyrics; centred, the time marker fades out to both sides.
@@ -3070,7 +3070,7 @@ function setUpDialog(dialog, handle, { keepOpen = false } = {}) {
 // A simple tag editor for library MP3s: title, artist, album, genre, track number, year and lyrics, written into the
 // file's ID3 tag (other tag data such as cover art is kept). The library entry is then updated from the saved file.
 // It also edits the lyrics files next to the track (one tab per format in TAG_FILE_FORMATS), which aren't tags.
-// Lyrics file formats edited as text in the tag editor (a .lyrics.json is edited in the waveform tool).
+// Lyrics file formats edited as text in the tag editor (a .lyrics.json is edited in the lyrics editor).
 const TAG_FILE_FORMATS = LYRICS_FORMATS.filter(format => format.editable !== false);
 const TAG_FIELDS = ["title", "artist", "album", "genre", "trackNumber", "year", "albumArtist", "composer", "lyricist", "copyright", "discNumber", "comment", "lyrics"];
 // Fields read straight from the tag rather than through jsmediatags (which doesn't know them, or reads them oddly).

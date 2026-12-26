@@ -26,7 +26,7 @@ export function parseLyrics(text) {
   return { synced: false, lines: rows.map(row => ({ time: null, text: row.trim() })) };
 }
 
-// A .lyrics.json file, as the waveform tool (tools/waveform.html) saves it: lines in reading order, each with a start
+// A .lyrics.json file, as the lyrics editor (tools/lyrics-editor.html) saves it: lines in reading order, each with a start
 // and an end, and groups (headed sections like "Verse 1") and empty lines between them, which have no time:
 //   { "format": "lyrics", "version": 2, "items": [{ "group": "Verse 1" }, { "start": 29.5, "end": 33.1, "text": "…" }, { "blank": true }, …] }
 // Returns the timed lines, each with the groups and empty lines above it in `before`, or null when the text isn't such a
@@ -77,7 +77,7 @@ export function decodeText(buffer) {
 // Lyrics files next to a track share its base name. Only the chosen format is looked for (no fallback between them).
 // Adding a format is one entry here; `parse` turns the file's text into { synced, lines } like parseLyrics.
 export const LYRICS_FORMATS = [
-  // Made with the waveform tool, which edits it; the tag editor leaves it alone.
+  // Made with the lyrics editor, which edits it; the tag editor leaves it alone.
   { id: "json", extension: ".lyrics.json", parse: parseLyricsFile, editable: false },
   { id: "lrc", extension: ".lrc", parse: parseLyrics },
   { id: "txt", extension: ".txt", parse: parseLyrics }

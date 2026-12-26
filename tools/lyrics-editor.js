@@ -1,5 +1,5 @@
-// Waveform of a whole song: a zoomable preview with timed lines of text under it (and listed), and a PNG of the whole
-// song with a time axis.
+// Lyrics editor: timed lines of lyrics on a strip under a song's zoomable waveform (and listed), shown as plain lyrics
+// as it plays; also a PNG of the whole waveform with a time axis.
 
 import { createTrack } from "./track.js";
 import { fromLrc, toLrc } from "./lrc.js";
@@ -10,6 +10,7 @@ import { loadLibrary } from "../src/storage.js";
 import { migrateLibrary, splitKey } from "../src/sources.js";
 import { findSiblingFile, getTrackFile } from "../src/filesystem.js";
 
+// Kept from when the tool was called Waveform, so saved settings stay.
 const SETTINGS_KEY = "waveform-tool";
 // Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
 const BLOCK = 256;

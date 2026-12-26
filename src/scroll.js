@@ -1,5 +1,5 @@
 // A slower, eased scroll than the browser's own smooth scrolling, for lists that follow playback (the Lyrics view, and
-// the waveform tool in tools/).
+// the lyrics editor in tools/).
 
 // How long a scroll takes, in milliseconds.
 const DURATION = 700;
