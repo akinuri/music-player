@@ -347,6 +347,10 @@
             color: rgb(var(--fg-2));
         }
         .setting output { color: rgb(var(--soft)); font-variant-numeric: tabular-nums; }
+        /* The vocals file, in its lane's colour */
+        #vocals-value { min-width: 0; margin-left: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .vocals-row { display: flex; gap: 6px; }
+        .vocals-row #open-vocals { flex: 1; justify-content: center; }
         input[type="range"] {
             width: 100%;
             margin: 0;
@@ -542,7 +546,8 @@
         @keyframes spin { to { rotate: 360deg; } }
 
         /* Drop targets, shown on their panels while a file is dragged over the page */
-        .preview, .lines { position: relative; }
+        .preview, .lines, .vocals { position: relative; }
+        .vocals .drop { inset: -6px -8px 8px; font-size: 13px; }
         .drop {
             position: absolute;
             inset: 6px;
@@ -643,6 +648,15 @@
                 <span class="setting-head">Contrast <output id="contrast-value"></output></span>
                 <input id="contrast" type="range" min="0" max="100" step="5">
             </label>
+            <div class="setting vocals">
+                <span class="setting-head">Vocals <output id="vocals-value">None</output></span>
+                <div class="vocals-row">
+                    <button id="open-vocals" type="button" class="small" title="The song's vocals on their own, such as the vocals.wav Demucs makes" disabled>Open vocals…</button>
+                    <button id="remove-vocals" type="button" class="small icon" aria-label="Remove the vocals" title="Remove the vocals" disabled><svg><use href="#icon-trash"/></svg></button>
+                </div>
+                <input id="vocals-input" type="file" accept="audio/*" hidden>
+                <div id="drop-vocals" class="drop" hidden>Drop vocals</div>
+            </div>
             </div>
         </section>
         <section class="panel">

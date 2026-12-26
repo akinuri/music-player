@@ -60,7 +60,9 @@ const BANDS = {
 // "Color" shows these three together, each in its own colour (bass in the wave colour), in lanes from the top.
 const LAYERED = ["highs", "mids", "bass"];
 const LANE_GAP = 2;
-const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)" };
+const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)", vocals: "rgb(176 104 200)" };
+/** How far a vocals file's length may be from the song's, in seconds. */
+const VOCALS_LENGTH_SLACK = 1;
 
 /** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center" } & Record<keyof SETTINGS, number>} */
 const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left" };
@@ -92,6 +94,8 @@ let bands = new Map();
 let layers = [];
 /** The open song (its first drawn layer: all layers share name and length). @type {Audio | null} */
 let audio = null;
+/** The open song's vocals on their own (from Demucs, say), drawn in a lane of their own. @type {Audio | null} */
+let vocals = null;
 let loading = false;
 /** The part of the song the preview shows, in seconds. */
 const view = { start: 0, end: 0 };
@@ -169,6 +173,7 @@ async function openFile(file) {
         URL.revokeObjectURL(player.src);
         player.src = URL.createObjectURL(file);
         songFile = null;
+        setVocals(null, "");
         $("save-lyrics").title = "Open the song from the music player to save next to it";
         track.clear();
         markSaved();
@@ -181,6 +186,7 @@ async function openFile(file) {
         timeReadout.textContent = `${clock(0)} / ${clock(duration)}`;
         saveButton.disabled = false;
         $("open-lyrics").disabled = false;
+        $("open-vocals").disabled = false;
         drawPreview();
         return true;
     } catch {
@@ -267,17 +273,18 @@ async function layersFor(choice) {
 }
 
 /**
- * Draws every layer; several share the height in lanes, each range in its colour.
+ * Draws every layer (by default; the preview adds the vocals); several share the height in lanes, each range in its
+ * colour.
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, width: number, height: number }} box
  * @param {string} waveColor colour of a single range, and of the bass when layered
  */
-function drawLayers(ctx, box, start, end, waveColor, pixelRatio = 1) {
-    const gap = layers.length > 1 ? LANE_GAP * pixelRatio : 0;
-    const laneHeight = (box.height - gap * (layers.length - 1)) / layers.length;
-    layers.forEach((layer, i) => {
+function drawLayers(ctx, box, start, end, waveColor, pixelRatio = 1, lanes = layers) {
+    const gap = lanes.length > 1 ? LANE_GAP * pixelRatio : 0;
+    const laneHeight = (box.height - gap * (lanes.length - 1)) / lanes.length;
+    lanes.forEach((layer, i) => {
         const lane = { ...box, y: box.y + i * (laneHeight + gap), height: laneHeight };
-        const color = layers.length > 1 ? BAND_COLORS[layer.band] ?? waveColor : waveColor;
+        const color = lanes.length > 1 ? BAND_COLORS[layer.band] ?? waveColor : waveColor;
         drawWave(ctx, layer.audio, lane, start, end, color);
     });
 }
@@ -444,7 +451,8 @@ function drawPreview() {
     const box = { x: pad * ratio, y: top * ratio, width: width - pad * 2 * ratio, height: settings.wave * ratio };
     ctx.fillStyle = themeColor("field");
     ctx.fillRect(0, 0, width, height);
-    drawLayers(ctx, box, view.start, view.end, themeColor("primary"), ratio);
+    const lanes = vocals ? [...layers, { band: "vocals", audio: vocals }] : layers;
+    drawLayers(ctx, box, view.start, view.end, themeColor("primary"), ratio, lanes);
     drawRuler(ctx, box, view.start, view.end, themeColor("faint"), ratio);
 
     previewBox = { x: pad, y: top, width: canvas.clientWidth - pad * 2, height: settings.wave };
@@ -576,6 +584,71 @@ function showLyricsMarker() {
     const y = lyricMarkerTop(spans, player.currentTime, audio.duration, lyricRows.offsetTop, lyricRows.offsetTop + lyricRows.offsetHeight);
     lyricsMarker.style.top = `${y}px`;
 }
+
+// Vocals: the song's vocals on their own, from a separate file (Demucs makes one: demucs --two-stems=vocals song.mp3),
+// shown in a lane under the song so line starts can go where the singing starts. A new song drops them.
+/** @param {Audio | null} measured @param {string} name */
+function setVocals(measured, name) {
+    vocals = measured;
+    const output = $("vocals-value");
+    output.replaceChildren();
+    if (measured) {
+        const key = document.createElement("span");
+        key.className = "key";
+        key.style.setProperty("--key", BAND_COLORS.vocals);
+        key.textContent = name;
+        output.append(key);
+        output.title = name;
+    } else {
+        output.textContent = "None";
+        output.title = "";
+    }
+    $("remove-vocals").disabled = !measured;
+    if (audio) {
+        schedulePreview();
+    }
+}
+/** @param {File} file */
+async function openVocals(file) {
+    if (!audio) {
+        return;
+    }
+    const song = audio;
+    let measured;
+    try {
+        const context = new OfflineAudioContext(1, 1, 44100);
+        const buffer = await context.decodeAudioData(await file.arrayBuffer());
+        const samples = new Float32Array(buffer.length);
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const data = buffer.getChannelData(channel);
+            for (let i = 0; i < data.length; i++) {
+                samples[i] += data[i] / buffer.numberOfChannels;
+            }
+        }
+        measured = measure(file.name, samples, buffer.sampleRate);
+    } catch {
+        alert(`Couldn't read ${file.name} as audio.`);
+        return;
+    }
+    if (audio !== song) {
+        return;
+    }
+    if (Math.abs(measured.duration - song.duration) > VOCALS_LENGTH_SLACK) {
+        alert(`${file.name} is ${clock(measured.duration)} long and the song ${clock(song.duration)}, so they aren't the same song.`);
+        return;
+    }
+    setVocals(measured, file.name);
+}
+$("open-vocals").addEventListener("click", () => $("vocals-input").click());
+$("vocals-input").addEventListener("change", () => {
+    const input = /** @type {HTMLInputElement} */ ($("vocals-input"));
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) {
+        openVocals(file);
+    }
+});
+$("remove-vocals").addEventListener("click", () => setVocals(null, ""));
 
 // Lyrics files: Open reads the tool's own file or an LRC and replaces the lines (Ctrl+Z brings them back). Save writes
 // the tool's own file next to the song (only for a song opened from the music player), Download downloads it and
@@ -1038,11 +1111,11 @@ fileInput.addEventListener("change", () => {
     fileInput.value = "";
 });
 
-// Two drop targets: audio on the preview, lyrics on the lines (once a song is open).
-const dropTargets = [$("drop-audio"), $("drop-lyrics")];
+// Drop targets: audio on the preview; once a song is open, lyrics on the lines and its vocals on the Vocals setting.
+const dropTargets = [$("drop-audio"), $("drop-lyrics"), $("drop-vocals")];
 /** The drop target under a drag, if it takes files now. @param {DragEvent} event */
 function dropTargetAt(event) {
-    const panel = event.target instanceof Element ? event.target.closest(".preview, .lines") : null;
+    const panel = event.target instanceof Element ? event.target.closest(".preview, .lines, .vocals") : null;
     const target = panel?.querySelector(".drop");
     return target && !target.hidden ? target : null;
 }
@@ -1053,6 +1126,7 @@ function endDrag() {
 document.addEventListener("dragover", event => {
     event.preventDefault();
     $("drop-lyrics").hidden = !audio;
+    $("drop-vocals").hidden = !audio;
     document.body.classList.add("dragging");
     const target = dropTargetAt(event);
     dropTargets.forEach(other => other.classList.toggle("over", other === target));
@@ -1075,6 +1149,8 @@ document.addEventListener("drop", event => {
     }
     if (target.id === "drop-lyrics") {
         openLyrics(file);
+    } else if (target.id === "drop-vocals") {
+        openVocals(file);
     } else {
         openFile(file);
     }
