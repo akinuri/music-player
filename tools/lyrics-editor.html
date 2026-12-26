@@ -200,7 +200,8 @@
         }
         /* Where the song is: through a line while it plays, slowly across the gap between lines */
         /* Wide enough for "Copied", so the label can change without the button resizing */
-        button.copy { min-width: 96px; justify-content: center; }
+        /* Room for the "Copied" / "Saved" feedback, so the buttons don't change width */
+        button.copy, button.save { min-width: 96px; justify-content: center; }
         .lyrics-marker {
             position: absolute;
             /* As wide as a highlighted line */
@@ -594,7 +595,8 @@
                 <h2>Lines</h2>
                 <span class="spacer"></span>
                 <button id="open-lyrics" type="button" class="small" disabled>Open…</button>
-                <button id="save-lyrics" type="button" class="small" disabled>Save</button>
+                <button id="save-lyrics" type="button" class="small save" title="Open the song from the music player to save next to it" disabled>Save</button>
+                <button id="download-lyrics" type="button" class="small" disabled>Download</button>
                 <button id="export-lrc" type="button" class="small" disabled>Export LRC</button>
             </div>
             <input id="lyrics-input" type="file" accept=".json,.lrc,.txt" hidden>

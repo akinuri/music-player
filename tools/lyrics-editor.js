@@ -8,7 +8,7 @@ import { decodeText, lyricMarkerTop } from "../src/lyrics.js";
 import { scrollSmoothly } from "../src/scroll.js";
 import { loadLibrary } from "../src/storage.js";
 import { migrateLibrary, splitKey } from "../src/sources.js";
-import { findSiblingFile, getTrackFile } from "../src/filesystem.js";
+import { findSibling, findSiblingFile, getTrackFile } from "../src/filesystem.js";
 
 // Kept from when the tool was called Waveform, so saved settings stay.
 const SETTINGS_KEY = "waveform-tool";
@@ -123,10 +123,13 @@ function showState(state, detail = "") {
     }
 }
 
-/** @param {File} file */
+/** @type {{ handle: FileSystemDirectoryHandle, path: string } | null} the open song's folder in the music player's library, for Save */
+let songFile = null;
+
+/** @param {File} file @returns {Promise<boolean>} whether the song opened */
 async function openFile(file) {
     if (loading) {
-        return;
+        return false;
     }
     loading = true;
     showState("loading", file.name);
@@ -155,11 +158,14 @@ async function openFile(file) {
         player.pause();
         URL.revokeObjectURL(player.src);
         player.src = URL.createObjectURL(file);
+        songFile = null;
+        $("save-lyrics").title = "Open the song from the music player to save next to it";
         track.clear();
         showState("none");
         saveButton.disabled = false;
         $("open-lyrics").disabled = false;
         drawPreview();
+        return true;
     } catch {
         // A failed file leaves the last good waveform in place.
         if (audio) {
@@ -171,6 +177,7 @@ async function openFile(file) {
     } finally {
         loading = false;
     }
+    return false;
 }
 
 /**
@@ -454,7 +461,8 @@ const track = createTrack({
         showPlayhead();
     },
     onChange: lines => {
-        $("save-lyrics").disabled = !audio || lines.length === 0;
+        $("save-lyrics").disabled = !audio || !songFile || lines.length === 0;
+        $("download-lyrics").disabled = !audio || lines.length === 0;
         $("export-lrc").disabled = !audio || lines.length === 0;
         $("copy-lyrics").disabled = !audio || lines.length === 0;
         showLyrics(lines);
@@ -552,8 +560,9 @@ function showLyricsMarker() {
     lyricsMarker.style.top = `${y}px`;
 }
 
-// Lyrics files: Open reads the tool's own file or an LRC and replaces the lines (Ctrl+Z brings them back). Save
-// writes the tool's own file, Export LRC an LRC, both named after the song.
+// Lyrics files: Open reads the tool's own file or an LRC and replaces the lines (Ctrl+Z brings them back). Save writes
+// the tool's own file next to the song (only for a song opened from the music player), Download downloads it and
+// Export LRC an LRC, all named after the song.
 $("open-lyrics").addEventListener("click", () => $("lyrics-input").click());
 $("lyrics-input").addEventListener("change", () => {
     const input = /** @type {HTMLInputElement} */ ($("lyrics-input"));
@@ -584,7 +593,32 @@ function download(text, name) {
     link.click();
     URL.revokeObjectURL(link.href);
 }
-$("save-lyrics").addEventListener("click", () => {
+let savedTimer = 0;
+$("save-lyrics").addEventListener("click", async () => {
+    const file = songFile;
+    if (!file) {
+        return;
+    }
+    const button = $("save-lyrics");
+    try {
+        if (await file.handle.requestPermission({ mode: "readwrite" }) !== "granted") {
+            return;
+        }
+        const { directory, name, handle } = await findSibling(file.handle, file.path, ".lyrics.json");
+        const target = handle ?? await directory.getFileHandle(name, { create: true });
+        const writable = await target.createWritable();
+        await writable.write(toLyricsFile(track.lines));
+        await writable.close();
+        button.textContent = "Saved";
+    } catch {
+        button.textContent = "Couldn't save";
+    }
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => {
+        button.textContent = "Save";
+    }, 1500);
+});
+$("download-lyrics").addEventListener("click", () => {
     if (audio) {
         download(toLyricsFile(track.lines), `${audio.name}.lyrics.json`);
     }
@@ -993,10 +1027,11 @@ async function openFromLibrary(key) {
         showState("error", `Couldn't find ${path} in “${source.name}”.`);
         return;
     }
-    await openFile(file);
-    if (!audio) {
+    if (!await openFile(file)) {
         return;
     }
+    songFile = { handle: source.handle, path };
+    $("save-lyrics").title = `Writes ${file.name.replace(/\.[^.]+$/, "")}.lyrics.json next to the song`;
     const lyrics = await findSiblingFile(source.handle, path, ".lyrics.json").catch(() => null)
         ?? await findSiblingFile(source.handle, path, ".lrc").catch(() => null);
     if (lyrics) {
