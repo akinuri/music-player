@@ -900,8 +900,8 @@ function showBand() {
         output.textContent = BANDS[settings.band].range;
         return;
     }
-    // Which colour is which range.
-    for (const band of LAYERED) {
+    // Which colour is which range, low to high like the buttons (the lanes stack the other way, highs on top).
+    for (const band of [...LAYERED].reverse()) {
         const key = document.createElement("span");
         key.className = "key";
         key.style.setProperty("--key", BAND_COLORS[band] ?? "rgb(var(--primary))");
