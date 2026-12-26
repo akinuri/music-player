@@ -4494,14 +4494,36 @@ function renderPlaybackSettings() {
   toggle.toggleAttribute("data-changed", !playbackSettingsShown && changed);
 }
 
-$("playback-settings-toggle").addEventListener("click", () => {
-  playbackSettingsShown = !playbackSettingsShown;
-  try { localStorage.setItem("playbackSettings", playbackSettingsShown ? "1" : "0"); } catch {}
+function setPlaybackSettingsShown(shown) {
+  playbackSettingsShown = shown;
+  try { localStorage.setItem("playbackSettings", shown ? "1" : "0"); } catch {}
   renderPlaybackSettings();
-});
+  scheduleHidePlaybackSettings();
+}
+
+// Shown, the row hides itself after 30 s without use. It waits while the pointer is on it, focus is in it or one of its
+// menus is open.
+const PLAYBACK_SETTINGS_HIDE_AFTER = 30_000;
+let hidePlaybackSettingsTimer = 0;
+function scheduleHidePlaybackSettings() {
+  clearTimeout(hidePlaybackSettingsTimer);
+  if (!playbackSettingsShown) return;
+  hidePlaybackSettingsTimer = setTimeout(() => {
+    const row = $("playback-settings");
+    const menuOpen = [elements["speed-menu"], elements["gap-menu"]].some(menu => !menu.classList.contains("hidden"));
+    if (row.matches(":hover") || row.contains(document.activeElement) || menuOpen) scheduleHidePlaybackSettings();
+    else setPlaybackSettingsShown(false);
+  }, PLAYBACK_SETTINGS_HIDE_AFTER);
+}
+for (const type of ["pointermove", "pointerdown", "keydown", "wheel"]) {
+  $("playback-settings").addEventListener(type, scheduleHidePlaybackSettings, { passive: true });
+}
+
+$("playback-settings-toggle").addEventListener("click", () => setPlaybackSettingsShown(!playbackSettingsShown));
 new MutationObserver(renderPlaybackSettings).observe(elements.speed, { attributeFilter: ["data-changed"] });
 new MutationObserver(renderPlaybackSettings).observe(elements.gap, { attributeFilter: ["data-changed"] });
 renderPlaybackSettings();
+scheduleHidePlaybackSettings();
 
 // Back to the defaults: normal speed, no cut point, no wait between tracks, full volume (unmuted).
 $("reset-playback").addEventListener("click", () => {
