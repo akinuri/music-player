@@ -298,6 +298,9 @@
         .setting-head {
             display: flex;
             justify-content: space-between;
+            /* One height whatever the value shows (text or colour keys) */
+            height: 20px;
+            line-height: 20px;
             margin-bottom: 4px;
             color: rgb(var(--fg-2));
         }
@@ -401,7 +404,7 @@
             pointer-events: none;
         }
         .edge-guide[hidden] { display: none; }
-        .key { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+        .key { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: top; }
         .key::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--key); }
         .segmented {
             display: flex;
