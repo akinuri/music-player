@@ -593,7 +593,19 @@ function download(text, name) {
     link.click();
     URL.revokeObjectURL(link.href);
 }
-let savedTimer = 0;
+/** @type {WeakMap<HTMLElement, number>} */
+const feedbackTimers = new WeakMap();
+/**
+ * Shows how a button's action went for a moment ("Saved", "Failed"…), then its own label again.
+ * @param {HTMLElement} button @param {"done" | "failed"} state
+ */
+function showFeedback(button, state) {
+    button.dataset.state = state;
+    clearTimeout(feedbackTimers.get(button));
+    feedbackTimers.set(button, setTimeout(() => {
+        delete button.dataset.state;
+    }, 1500));
+}
 $("save-lyrics").addEventListener("click", async () => {
     const file = songFile;
     if (!file) {
@@ -613,14 +625,10 @@ $("save-lyrics").addEventListener("click", async () => {
         const channel = new BroadcastChannel("lyrics-editor");
         channel.postMessage({ saved: libraryTrack });
         channel.close();
-        button.textContent = "Saved";
+        showFeedback(button, "done");
     } catch {
-        button.textContent = "Couldn't save";
+        showFeedback(button, "failed");
     }
-    clearTimeout(savedTimer);
-    savedTimer = setTimeout(() => {
-        button.textContent = "Save";
-    }, 1500);
 });
 $("download-lyrics").addEventListener("click", () => {
     if (audio) {
@@ -628,19 +636,13 @@ $("download-lyrics").addEventListener("click", () => {
     }
 });
 // Copy text: the lyrics as plain text, with group names and stanza breaks; the button says so for a moment.
-let copiedTimer = 0;
 $("copy-lyrics").addEventListener("click", async () => {
-    const button = $("copy-lyrics");
     try {
         await navigator.clipboard.writeText(toPlainText(track.lines));
-        button.textContent = "Copied";
+        showFeedback($("copy-lyrics"), "done");
     } catch {
-        button.textContent = "Couldn't copy";
+        showFeedback($("copy-lyrics"), "failed");
     }
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => {
-        button.textContent = "Copy text";
-    }, 1500);
 });
 $("export-lrc").addEventListener("click", () => {
     if (audio) {
