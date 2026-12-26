@@ -14,6 +14,7 @@ test("indexes MP3 files recursively, preserving paths and metadata fallbacks", a
   const root = directory([
     ["song.MP3", file("song.MP3")],
     ["notes.txt", file("notes.txt")],
+    ["song.vocals.mp3", file("song.vocals.mp3")],
     ["album", directory([["song.mp3", file("song.mp3")]])]
   ]);
   const progress = [];
@@ -82,8 +83,8 @@ test("lists a folder's first entries, sub-folders first in natural order, skippi
   assert.deepEqual(await listContents(root, 10), { names: ["Album 2", "Album 10", "Rock", "a.jpg", "b.mp3"], more: false });
 });
 
-test("finds playable audio of common formats recursively, for dropped folders", async () => {
-  const root = directory([["a.MP3", file("a.MP3")], ["cover.jpg", file("cover.jpg")], ["disc 2", directory([["b.flac", file("b.flac")], ["c.m4a", file("c.m4a")], ["notes.txt", file("notes.txt")]])]]);
+test("finds playable audio of common formats recursively, for dropped folders, skipping vocals files", async () => {
+  const root = directory([["a.MP3", file("a.MP3")], ["cover.jpg", file("cover.jpg")], ["disc 2", directory([["b.flac", file("b.flac")], ["c.m4a", file("c.m4a")], ["c.vocals.mp3", file("c.vocals.mp3")], ["notes.txt", file("notes.txt")]])]]);
   const paths = [];
   for await (const { path } of findAudioFiles(root)) paths.push(path);
   assert.deepEqual(paths, ["a.MP3", "disc 2/b.flac", "disc 2/c.m4a"]);
