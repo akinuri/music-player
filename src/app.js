@@ -18,7 +18,7 @@ import { migrateLibrary, relativePath, splitKey, withoutSource, withSourceTracks
 import { filterLibraryTracks, groupArtistLabel, groupKey, groupLibraryTracks, sortLibraryGroups, sortLibraryTracks } from "./library.js";
 
 const $ = id => document.getElementById(id);
-const elements = Object.fromEntries(["choose-folder", "reconnect", "rescan", "reset-library", "sources-list", "sources-empty", "sources-footer", "sources-toggle", "sources-body", "sources-count", "sources-header", "source-filter", "source-filter-label", "source-filter-menu", "search", "track-count", "artist-nav-count", "album-nav-count", "track-nav-count", "library-heading", "library-title", "tracks-table", "track-rows", "groups-table", "group-rows", "group-albums-col", "group-albums-heading", "group-artist-col", "group-artist-heading", "group-year-col", "group-year-heading", "group-name-heading", "track-artist-col", "track-artist-heading", "track-album-col", "track-album-heading", "library-meta", "notice", "notice-content", "notice-progress", "dismiss-notice", "empty", "empty-title", "empty-description", "nav-library", "nav-artist", "nav-album", "nav-track", "nav-playlists", "nav-analysis", "nav-visualizer", "visualizer-view", "visualizer-empty", "nav-lyrics", "lyrics-view", "lyrics-meta", "lyrics-format", "lyrics-align", "lyrics-edit", "lyrics-offset", "lyrics-earlier", "lyrics-later", "lyrics-offset-value", "lyrics-lines", "lyrics-empty", "analysis-view", "analysis-heading", "analysis-title", "analysis-meta", "analysis-albums", "analysis-tracks", "analysis-empty", "analysis-body", "analysis-chart", "analysis-detail", "playlist-nav-items", "library-view", "playlists-view", "saved-title", "saved-playlists-heading", "saved-meta", "saved-actions", "import-file", "rename-form", "rename-input", "rename-submit", "rename-cancel", "saved-drop", "saved-playlists", "saved-empty", "playlist", "playlist-drop", "playlist-stats-tabs", "playlist-count", "playlist-nav-count", "playlist-duration", "playlist-empty", "save-playlist", "save-form", "playlist-name", "save-submit", "save-cancel", "generate-playlist", "generate-form", "generate-field", "generate-minutes", "generate-toggle", "generate-options", "generate-submit", "generate-cancel", "generate-sources", "generate-sources-label", "generate-sources-menu", "clear-playlist", "context-menu", "context-info", "context-tags", "context-remove", "context-focus", "context-reload", "context-install", "now-playing", "now-artist", "previous", "play-pause", "stop", "next", "elapsed", "seek", "playback-duration", "speed", "speed-label", "speed-menu", "gap", "gap-label", "gap-menu", "mute", "volume", "volume-value", "cut-handle", "now-cover", "library-cover", "library-header-rows", "library-header-top", "library-header-controls", "library-header-static", "album-grid", "album-view-controls", "album-sort-controls", "album-sort", "album-sort-direction"].map(id => [id, $(id)]));
+const elements = Object.fromEntries(["choose-folder", "reconnect", "rescan", "reset-library", "sources-list", "sources-empty", "sources-footer", "sources-toggle", "sources-body", "sources-count", "sources-header", "source-filter", "source-filter-label", "source-filter-menu", "search", "track-count", "artist-nav-count", "album-nav-count", "track-nav-count", "library-heading", "library-title", "tracks-table", "track-rows", "groups-table", "group-rows", "group-albums-col", "group-albums-heading", "group-artist-col", "group-artist-heading", "group-year-col", "group-year-heading", "group-name-heading", "track-artist-col", "track-artist-heading", "track-album-col", "track-album-heading", "library-meta", "notice", "notice-content", "notice-progress", "dismiss-notice", "empty", "empty-title", "empty-description", "nav-library", "nav-artist", "nav-album", "nav-track", "nav-playlists", "nav-analysis", "nav-visualizer", "visualizer-view", "visualizer-empty", "nav-lyrics", "lyrics-view", "lyrics-meta", "lyrics-format", "lyrics-align", "lyrics-edit", "lyrics-offset", "lyrics-earlier", "lyrics-later", "lyrics-offset-value", "lyrics-lines", "lyrics-empty", "analysis-view", "analysis-heading", "analysis-title", "analysis-meta", "analysis-albums", "analysis-tracks", "analysis-empty", "analysis-body", "analysis-chart", "analysis-detail", "playlist-nav-items", "library-view", "playlists-view", "saved-title", "saved-playlists-heading", "saved-meta", "saved-actions", "import-file", "rename-form", "rename-input", "rename-submit", "rename-cancel", "saved-drop", "saved-playlists", "saved-empty", "playlist", "playlist-drop", "playlist-stats-tabs", "playlist-count", "playlist-nav-count", "playlist-duration", "playlist-empty", "save-playlist", "save-form", "playlist-name", "save-submit", "save-cancel", "generate-playlist", "generate-form", "generate-field", "generate-minutes", "generate-toggle", "generate-options", "generate-submit", "generate-cancel", "generate-sources", "generate-sources-label", "generate-sources-menu", "clear-playlist", "context-menu", "context-info", "context-tags", "context-lyrics", "context-remove", "context-focus", "context-reload", "context-install", "now-playing", "now-artist", "previous", "play-pause", "stop", "next", "elapsed", "seek", "playback-duration", "speed", "speed-label", "speed-menu", "gap", "gap-label", "gap-menu", "mute", "volume", "volume-value", "cut-handle", "now-cover", "library-cover", "library-header-rows", "library-header-top", "library-header-controls", "library-header-static", "album-grid", "album-view-controls", "album-sort-controls", "album-sort", "album-sort-direction"].map(id => [id, $(id)]));
 const sortButtons = document.querySelectorAll("[data-sort]");
 const groupSortButtons = document.querySelectorAll("[data-group-sort]");
 let library = null;
@@ -954,9 +954,12 @@ elements["lyrics-format"].addEventListener("click", event => {
 });
 renderLyricsFormat();
 
-// The lyrics editor (tools/lyrics-editor.html) opens the playing track from the library, in one tab that's reused.
+// The lyrics editor (tools/lyrics-editor.html) opens a track from the library, in one tab that's reused.
+function openLyricsEditor(path) {
+  window.open(`./tools/lyrics-editor.html?track=${encodeURIComponent(path)}`, "lyrics-editor");
+}
 elements["lyrics-edit"].addEventListener("click", () => {
-  if (player.path) window.open(`./tools/lyrics-editor.html?track=${encodeURIComponent(player.path)}`, "lyrics-editor");
+  if (player.path) openLyricsEditor(player.path);
 });
 
 // Left or centred lyrics; centred, the time marker fades out to both sides.
@@ -1885,8 +1888,8 @@ function tagTarget(path) {
 }
 const canEditTags = path => !!tagTarget(path);
 
-// The menu shows the items that apply: "Media info" for a track whose file can be reached and "Edit tags" for a library
-// track (trackPath), "Remove from playlist" when the row is in one (onRemove). Without any, there is nothing to show.
+// The menu shows the items that apply: "Media info" and "Edit lyrics" for a track whose file can be reached, "Edit tags"
+// for a library track (trackPath), "Remove from playlist" when the row is in one (onRemove). Without any, there is nothing to show.
 function openContextMenu(row, onRemove, event, trackPath = null) {
   hideContextMenu();
   const infoPath = trackPath && trackFor(trackPath) ? trackPath : null;
@@ -1896,7 +1899,7 @@ function openContextMenu(row, onRemove, event, trackPath = null) {
   contextRemove = onRemove;
   contextTagPath = tagsPath;
   contextInfoPath = infoPath;
-  showContextItems({ info: !!contextInfoPath, tags: !!contextTagPath, remove: !!onRemove });
+  showContextItems({ info: !!contextInfoPath, tags: !!contextTagPath, lyrics: !!contextInfoPath, remove: !!onRemove });
   row.classList.add("outline", "outline-2", "-outline-offset-2", "outline-primary");
   const keyboard = event.clientX === 0 && event.clientY === 0;
   const bounds = row.getBoundingClientRect();
@@ -1905,7 +1908,7 @@ function openContextMenu(row, onRemove, event, trackPath = null) {
 
 // Shows the given items (the rest are hidden) and focuses the first, for the arrow keys.
 function showContextItems(shown) {
-  for (const name of ["info", "tags", "remove", "focus", "reload", "install"]) {
+  for (const name of ["info", "tags", "lyrics", "remove", "focus", "reload", "install"]) {
     const item = elements[`context-${name}`];
     item.classList.toggle("hidden", !shown[name]);
     item.classList.toggle("flex", !!shown[name]);
@@ -3914,6 +3917,11 @@ elements["context-tags"].addEventListener("click", () => {
   const path = contextTagPath;
   hideContextMenu();
   if (path) openTagEditor(path);
+});
+elements["context-lyrics"].addEventListener("click", () => {
+  const path = contextInfoPath;
+  hideContextMenu();
+  if (path) openLyricsEditor(path);
 });
 // Arrow keys move between the menu's items.
 elements["context-menu"].addEventListener("keydown", event => {
