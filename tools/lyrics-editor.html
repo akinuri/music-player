@@ -584,7 +584,7 @@
                     <button type="button" data-band="bass">Bass</button>
                     <button type="button" data-band="mids">Mids</button>
                     <button type="button" data-band="highs">Highs</button>
-                    <button type="button" data-band="color">Color</button>
+                    <button type="button" data-band="color" title="Bass, mids and highs in their own colours">Color</button>
                 </div>
             </div>
             <label class="setting">
@@ -611,7 +611,7 @@
         <section id="preview" class="panel preview">
             <div class="preview-head">
                 <h2>Preview</h2>
-                <button id="play" type="button" class="small icon" aria-label="Play" hidden><svg><use href="#icon-play"/></svg></button>
+                <button id="play" type="button" class="small icon" aria-label="Play" title="Play (Space)" hidden><svg><use href="#icon-play"/></svg></button>
                 <span id="time" class="time" hidden></span>
                 <div id="volume-control" class="volume" hidden>
                     <button id="mute" type="button" class="small icon" aria-label="Mute" title="Mute"><svg><use href="#icon-volume"/></svg></button>
@@ -621,7 +621,7 @@
                 <span class="spacer"></span>
                 <span id="hint" class="hint" tabindex="0" role="img" aria-label="Click to jump there · scroll to zoom · drag to move · double-click to fit" title="Click to jump there · scroll to zoom · drag to move · double-click to fit" hidden><svg><use href="#icon-help"/></svg></span>
                 <span id="zoom" class="zoom" hidden></span>
-                <button id="fit" type="button" class="small" disabled hidden>Fit</button>
+                <button id="fit" type="button" class="small" title="Show the whole song" disabled hidden>Fit</button>
             </div>
             <div class="viewer">
                 <div id="empty" class="empty">
@@ -642,10 +642,10 @@
             <div class="preview-head">
                 <h2>Lines</h2>
                 <span class="spacer"></span>
-                <button id="open-lyrics" type="button" class="small" disabled>Open…</button>
+                <button id="open-lyrics" type="button" class="small" title="Open a .lyrics.json or .lrc file" disabled>Open…</button>
                 <button id="save-lyrics" type="button" class="small feedback" title="Open the song from the music player to save next to it" disabled><span class="idle">Save</span><span class="done">Saved</span><span class="failed">Failed</span></button>
-                <button id="download-lyrics" type="button" class="small" disabled>Download</button>
-                <button id="export-lrc" type="button" class="small" disabled>Export LRC</button>
+                <button id="download-lyrics" type="button" class="small" title="Download as .lyrics.json" disabled>Download</button>
+                <button id="export-lrc" type="button" class="small" title="Download as .lrc, without groups and empty lines" disabled>Export LRC</button>
             </div>
             <input id="lyrics-input" type="file" accept=".json,.lrc,.txt" hidden>
             <ol id="line-list" class="line-list"></ol>
@@ -657,7 +657,7 @@
                 <h2>Lyrics</h2>
                 <span class="spacer"></span>
                 <button id="expand-lyrics" type="button" class="small icon" aria-pressed="false" title="Full height"><svg><use href="#icon-expand"/></svg></button>
-                <button id="copy-lyrics" type="button" class="small feedback" disabled><span class="idle">Copy text</span><span class="done">Copied</span><span class="failed">Failed</span></button>
+                <button id="copy-lyrics" type="button" class="small feedback" title="As plain text, with group names and empty lines" disabled><span class="idle">Copy text</span><span class="done">Copied</span><span class="failed">Failed</span></button>
             </div>
             <div id="lyrics" class="lyrics-text">
                 <div id="lyric-rows"></div>

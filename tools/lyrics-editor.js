@@ -760,6 +760,7 @@ function showPlayState() {
     const playing = !player.paused;
     playButton.firstElementChild?.firstElementChild?.setAttribute("href", playing ? "#icon-pause" : "#icon-play");
     playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
+    playButton.title = playing ? "Pause (Space)" : "Play (Space)";
     cancelAnimationFrame(playFrame);
     followPlayback();
 }
