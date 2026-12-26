@@ -58,8 +58,8 @@ const LAYERED = ["highs", "mids", "bass"];
 const LANE_GAP = 2;
 const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)" };
 
-/** @type {{ band: keyof BANDS | "color" } & Record<keyof SETTINGS, number>} */
-const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90 };
+/** @type {{ band: keyof BANDS | "color", expanded: boolean } & Record<keyof SETTINGS, number>} */
+const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
@@ -635,6 +635,26 @@ $("download-lyrics").addEventListener("click", () => {
         download(toLyricsFile(track.lines), `${audio.name}.lyrics.json`);
     }
 });
+// Full height: the lyrics card takes the whole height on the right, the preview and the lines share the left.
+function showExpanded() {
+    const button = $("expand-lyrics");
+    document.querySelector(".column")?.classList.toggle("expanded", settings.expanded);
+    button.setAttribute("aria-pressed", String(settings.expanded));
+    button.title = settings.expanded ? "Normal height" : "Full height";
+    button.querySelector("use")?.setAttribute("href", settings.expanded ? "#icon-collapse" : "#icon-expand");
+    showLyricsMarker();
+}
+$("expand-lyrics").addEventListener("click", () => {
+    settings.expanded = !settings.expanded;
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+        // Not remembered, still applied.
+    }
+    showExpanded();
+});
+showExpanded();
+
 // Copy text: the lyrics as plain text, with group names and stanza breaks; the button says so for a moment.
 $("copy-lyrics").addEventListener("click", async () => {
     try {

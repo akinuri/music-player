@@ -150,6 +150,16 @@
             min-height: 0;
         }
         .column > .preview { align-self: stretch; flex: none; }
+        /* Lyrics at full height on the right, the preview and the lines stacked on the left */
+        .column.expanded {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+        .column.expanded > .cards { display: contents; }
+        .column.expanded > .preview { grid-area: 1 / 1; }
+        .column.expanded .lines { grid-area: 2 / 1; }
+        .column.expanded .lyrics { grid-area: 1 / 2 / 3 / 3; }
         .cards {
             display: grid;
             grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -329,6 +339,8 @@
         .preview-head h2 { margin: 0; }
         .hint, .zoom { color: rgb(var(--faint)); font-size: 12px; font-variant-numeric: tabular-nums; }
         .zoom { min-width: 48px; text-align: right; }
+        /* One line, cut short when the preview is narrow (the full text is its tooltip) */
+        .hint { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .time { min-width: 90px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
         button.icon { width: 28px; justify-content: center; padding: 0; }
         .volume { display: flex; align-items: center; gap: 6px; }
@@ -520,6 +532,8 @@
         <symbol id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
         <symbol id="icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
         <symbol id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></symbol>
+        <symbol id="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+        <symbol id="icon-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
         <symbol id="icon-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
         <symbol id="icon-blank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 18h16"/><path d="M5 12h2M11 12h2M17 12h2"/></symbol>
         <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
@@ -581,7 +595,7 @@
                     <span id="volume-value" class="volume-value">100%</span>
                 </div>
                 <span class="spacer"></span>
-                <span id="hint" class="hint" hidden>Click to jump there · scroll to zoom · drag to move · double-click to fit</span>
+                <span id="hint" class="hint" title="Click to jump there · scroll to zoom · drag to move · double-click to fit" hidden>Click to jump there · scroll to zoom · drag to move · double-click to fit</span>
                 <span id="zoom" class="zoom" hidden></span>
                 <button id="fit" type="button" class="small" disabled hidden>Fit</button>
             </div>
@@ -618,6 +632,7 @@
             <div class="preview-head">
                 <h2>Lyrics</h2>
                 <span class="spacer"></span>
+                <button id="expand-lyrics" type="button" class="small icon" aria-pressed="false" title="Full height"><svg><use href="#icon-expand"/></svg></button>
                 <button id="copy-lyrics" type="button" class="small feedback" disabled><span class="idle">Copy text</span><span class="done">Copied</span><span class="failed">Failed</span></button>
             </div>
             <div id="lyrics" class="lyrics-text">
