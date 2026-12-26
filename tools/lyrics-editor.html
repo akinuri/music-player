@@ -383,6 +383,8 @@
             text-transform: none;
             color: rgb(var(--fg));
         }
+        /* Apart from the play controls after it */
+        .preview-head h2.preview-title { margin-right: 36px; }
         .hint, .zoom { color: rgb(var(--faint)); font-size: 12px; font-variant-numeric: tabular-nums; }
         .zoom { min-width: 48px; text-align: right; }
         /* How to use the preview, in its tooltip */
@@ -390,7 +392,8 @@
         .hint[hidden] { display: none; }
         .hint svg { width: 16px; height: 16px; }
         .hint:hover, .hint:focus-visible { color: rgb(var(--soft)); outline: none; }
-        .time { min-width: 90px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
+        /* Its width is set per song (see openFile); the margin evens the space around the play controls */
+        .time { margin-right: 12px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
         button.icon { width: 28px; justify-content: center; padding: 0; }
         .volume { display: flex; align-items: center; gap: 6px; }
         .volume input { width: 90px; }
@@ -661,7 +664,7 @@
         <div class="column">
         <section id="preview" class="panel preview">
             <div class="preview-head">
-                <h2>Preview</h2>
+                <h2 class="preview-title">Preview</h2>
                 <button id="play" type="button" class="small icon" aria-label="Play" title="Play (Space)" hidden><svg><use href="#icon-play"/></svg></button>
                 <span id="time" class="time" hidden></span>
                 <div id="volume-control" class="volume" hidden>

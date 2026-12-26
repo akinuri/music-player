@@ -173,6 +173,12 @@ async function openFile(file) {
         track.clear();
         markSaved();
         showState("none");
+        // The time readout is as wide as it gets for this song, so the volume after it never moves.
+        const timeReadout = $("time");
+        timeReadout.style.minWidth = "";
+        timeReadout.textContent = `${clock(duration)} / ${clock(duration)}`;
+        timeReadout.style.minWidth = `${timeReadout.offsetWidth}px`;
+        timeReadout.textContent = `${clock(0)} / ${clock(duration)}`;
         saveButton.disabled = false;
         $("open-lyrics").disabled = false;
         drawPreview();
