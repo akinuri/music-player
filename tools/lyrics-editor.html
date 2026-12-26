@@ -110,12 +110,6 @@
         }
         /* In a short window it runs past the bottom (the page scrolls) rather than squeezing its cards */
         .sidebar > * { flex-shrink: 0; }
-        .intro {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            padding: 14px 16px 16px;
-        }
         .brand {
             display: flex;
             align-items: center;
@@ -138,8 +132,6 @@
         .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .file-duration { color: rgb(var(--soft)); font-variant-numeric: tabular-nums; }
         .spacer { flex: 1; }
-        button.wide { justify-content: center; width: 100%; }
-        button.save-image { margin-bottom: 10px; }
         button {
             display: inline-flex;
             align-items: center;
@@ -329,8 +321,12 @@
         .row.active .row-time { color: rgb(var(--primary)); }
         .row-time::placeholder, .row-text::placeholder { color: rgb(var(--faint)); }
         .row-time:focus, .row-text:focus { border-color: rgb(var(--primary)); }
-        .settings {
-            padding: 14px 16px 6px;
+        /* Under a card header in the left column (the settings end on their own bottom padding) */
+        .card-body { padding: 16px 20px; }
+        .card-body.song { display: flex; flex-direction: column; gap: 10px; }
+        button.wide { justify-content: center; width: 100%; }
+        .card-body.settings {
+            padding: 14px 20px 2px;
         }
         h2 {
             margin: 0 0 10px;
@@ -341,7 +337,6 @@
             color: rgb(var(--faint));
         }
         .setting { display: block; padding-bottom: 14px; user-select: none; }
-        h2.next { margin-top: 8px; }
         .setting-head {
             display: flex;
             justify-content: space-between;
@@ -366,7 +361,7 @@
             min-height: 0;
             overflow: hidden;
         }
-        .preview, .lines, .lyrics { overflow: hidden; }
+        .preview, .lines, .lyrics, .sidebar > .panel { overflow: hidden; }
         .preview-head {
             display: flex;
             align-items: center;
@@ -614,17 +609,22 @@
 
     <main>
         <div class="sidebar">
-        <section class="panel intro">
-            <div class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</div>
-            <div id="file" class="file" data-empty>
-                <span id="file-name" class="file-name">No song open</span>
-                <span id="file-duration" class="file-duration"></span>
+        <section class="panel">
+            <div class="preview-head">
+                <h2 class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</h2>
             </div>
-            <button id="open" type="button" class="wide"><svg><use href="#icon-open"/></svg>Open audio…</button>
-            <input id="file-input" type="file" accept="audio/*" hidden>
+            <div class="card-body song">
+                <div id="file" class="file" data-empty>
+                    <span id="file-name" class="file-name">No song open</span>
+                    <span id="file-duration" class="file-duration"></span>
+                </div>
+                <button id="open" type="button" class="wide"><svg><use href="#icon-open"/></svg>Open audio…</button>
+                <input id="file-input" type="file" accept="audio/*" hidden>
+            </div>
         </section>
-        <section class="panel settings">
-            <h2>Waveform</h2>
+        <section class="panel">
+            <div class="preview-head"><h2>Waveform</h2></div>
+            <div class="card-body settings">
             <div class="setting">
                 <span class="setting-head">Range <output id="band-value"></output></span>
                 <div class="segmented">
@@ -643,7 +643,15 @@
                 <span class="setting-head">Contrast <output id="contrast-value"></output></span>
                 <input id="contrast" type="range" min="0" max="100" step="5">
             </label>
-            <h2 class="next">Saved image</h2>
+            </div>
+        </section>
+        <section class="panel">
+            <div class="preview-head">
+                <h2>Saved image</h2>
+                <span class="spacer"></span>
+                <button id="save" type="button" class="small" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
+            </div>
+            <div class="card-body settings">
             <label class="setting">
                 <span class="setting-head">Image width <output id="width-value"></output></span>
                 <input id="width" type="range" min="800" max="8000" step="100">
@@ -652,7 +660,7 @@
                 <span class="setting-head">Wave height <output id="wave-value"></output></span>
                 <input id="wave" type="range" min="30" max="400" step="10">
             </label>
-            <button id="save" type="button" class="wide save-image" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
+            </div>
         </section>
         <div id="theme-switch" class="segmented theme-switch" role="group" aria-label="Theme">
             <button type="button" data-theme-option="light" aria-label="Light theme" title="Light theme"><svg><use href="#icon-theme-light"/></svg></button>
