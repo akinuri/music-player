@@ -98,13 +98,19 @@
         }
 
         /* Name, the open song and Open, at the top of the settings */
+        /* Left: the name, the open song and Open in one card, the waveform settings in another */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-self: start;
+            min-width: 0;
+        }
         .intro {
             display: flex;
             flex-direction: column;
             gap: 10px;
-            margin: 0 -16px 14px;
-            padding: 0 16px 14px;
-            border-bottom: 1px solid rgb(var(--bd));
+            padding: 14px 16px 16px;
         }
         .brand {
             display: flex;
@@ -312,7 +318,6 @@
         .row-time::placeholder, .row-text::placeholder { color: rgb(var(--faint)); }
         .row-time:focus, .row-text:focus { border-color: rgb(var(--primary)); }
         .settings {
-            align-self: start;
             padding: 14px 16px 6px;
         }
         h2 {
@@ -566,16 +571,17 @@
 
 
     <main>
-        <section class="panel settings">
-            <div class="intro">
-                <div class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</div>
-                <div id="file" class="file" data-empty>
-                    <span id="file-name" class="file-name">No song open</span>
-                    <span id="file-duration" class="file-duration"></span>
-                </div>
-                <button id="open" type="button" class="wide"><svg><use href="#icon-open"/></svg>Open audio…</button>
-                <input id="file-input" type="file" accept="audio/*" hidden>
+        <div class="sidebar">
+        <section class="panel intro">
+            <div class="brand"><svg><use href="#icon-wave"/></svg>Lyrics editor</div>
+            <div id="file" class="file" data-empty>
+                <span id="file-name" class="file-name">No song open</span>
+                <span id="file-duration" class="file-duration"></span>
             </div>
+            <button id="open" type="button" class="wide"><svg><use href="#icon-open"/></svg>Open audio…</button>
+            <input id="file-input" type="file" accept="audio/*" hidden>
+        </section>
+        <section class="panel settings">
             <h2>Waveform</h2>
             <div class="setting">
                 <span class="setting-head">Range <output id="band-value"></output></span>
@@ -606,6 +612,7 @@
             </label>
             <button id="save" type="button" class="wide save-image" disabled><svg><use href="#icon-save"/></svg>Save PNG</button>
         </section>
+        </div>
 
         <div class="column">
         <section id="preview" class="panel preview">
