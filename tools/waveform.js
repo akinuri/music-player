@@ -6,6 +6,9 @@ import { fromLrc, toLrc } from "./lrc.js";
 import { fromLyricsFile, toLyricsFile, toPlainText } from "./lyrics-file.js";
 import { decodeText, lyricMarkerTop } from "../src/lyrics.js";
 import { scrollSmoothly } from "../src/scroll.js";
+import { loadLibrary } from "../src/storage.js";
+import { migrateLibrary, splitKey } from "../src/sources.js";
+import { findSiblingFile, getTrackFile } from "../src/filesystem.js";
 
 const SETTINGS_KEY = "waveform-tool";
 // Loudness is summed per block of samples, so a zoomed-out view doesn't read every sample on each redraw.
@@ -887,7 +890,9 @@ for (const button of bandButtons) {
 sizePreview();
 
 const pickFile = () => {
-    if (!loading) {
+    if (waitingFolder) {
+        allowFolder();
+    } else if (!loading) {
         fileInput.click();
     }
 };
@@ -955,3 +960,53 @@ saveButton.addEventListener("click", () => {
         URL.revokeObjectURL(link.href);
     });
 });
+
+// Opened from the music player: ?track=<track key> opens that song from the player's library, with its lyrics file
+// (.lyrics.json, else .lrc) when there is one.
+/** @type {{ handle: FileSystemDirectoryHandle, path: string } | null} a folder the browser must be allowed to read first */
+let waitingFolder = null;
+const libraryTrack = new URLSearchParams(location.search).get("track");
+if (libraryTrack) {
+    openFromLibrary(libraryTrack);
+}
+
+/** @param {string} key */
+async function openFromLibrary(key) {
+    const library = migrateLibrary(await loadLibrary().catch(() => null));
+    const { sourceId, path } = splitKey(key);
+    const source = library?.sources.find(item => item.id === sourceId);
+    if (!source?.handle) {
+        showState("error", "This song isn't in the music player's library.");
+        return;
+    }
+    if (await source.handle.queryPermission({ mode: "read" }) !== "granted") {
+        // The browser asks only on a click: the drop zone's click does it (see pickFile).
+        waitingFolder = { handle: source.handle, path };
+        showState("error", `Click to allow reading the “${source.name}” folder.`);
+        return;
+    }
+    let file;
+    try {
+        file = await getTrackFile(source.handle, path);
+    } catch {
+        showState("error", `Couldn't find ${path} in “${source.name}”.`);
+        return;
+    }
+    await openFile(file);
+    if (!audio) {
+        return;
+    }
+    const lyrics = await findSiblingFile(source.handle, path, ".lyrics.json").catch(() => null)
+        ?? await findSiblingFile(source.handle, path, ".lrc").catch(() => null);
+    if (lyrics) {
+        await openLyrics(lyrics);
+    }
+}
+
+async function allowFolder() {
+    const waiting = /** @type {NonNullable<typeof waitingFolder>} */ (waitingFolder);
+    if (await waiting.handle.requestPermission({ mode: "read" }) === "granted") {
+        waitingFolder = null;
+        openFromLibrary(/** @type {string} */ (libraryTrack));
+    }
+}
