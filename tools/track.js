@@ -417,6 +417,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
         /** @type {HTMLInputElement | null} */
         let label = null;
         if ("group" in item) {
+            element.classList.add("row-heading");
             const input = document.createElement("input");
             label = input;
             input.type = "text";
