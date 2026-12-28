@@ -397,6 +397,40 @@
         .volume { display: flex; align-items: center; gap: 6px; }
         .volume input { width: 90px; }
         .volume-value { min-width: 36px; color: rgb(var(--soft)); font-size: 13px; font-variant-numeric: tabular-nums; }
+        /* Playback speed, like the music player's: a button showing it, with a menu of presets */
+        button.speed { gap: 2px; padding: 0 4px 0 8px; font-variant-numeric: tabular-nums; }
+        button.speed svg { width: 14px; height: 14px; transition: rotate 120ms; }
+        button.speed[aria-expanded="true"] { border-color: rgb(var(--primary)); }
+        button.speed[aria-expanded="true"] svg { rotate: 180deg; }
+        button.speed.changed { border-color: rgb(var(--bd-acc)); background: rgb(var(--accent-soft)); color: rgb(var(--fg)); }
+        .menu {
+            position: fixed;
+            z-index: 50;
+            min-width: 96px;
+            padding: 4px 0;
+            border: 1px solid rgb(var(--bd));
+            border-radius: 6px;
+            background: rgb(var(--surface));
+            box-shadow: 0 6px 16px rgb(0 0 0 / 0.15);
+        }
+        .menu[hidden] { display: none; }
+        .menu button {
+            display: flex;
+            width: 100%;
+            height: auto;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 6px 12px;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+        }
+        .menu button:hover, .menu button:focus-visible { background: rgb(var(--tint)); outline: none; }
+        .menu button svg { visibility: hidden; }
+        .menu button[aria-checked="true"] { color: rgb(var(--fg)); font-weight: 600; }
+        .menu button[aria-checked="true"] svg { visibility: visible; }
 
         /* Text strip: lines of lyrics, lined up with the waveform under it */
         .track {
@@ -607,6 +641,8 @@
         <symbol id="icon-theme-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
         <symbol id="icon-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
         <symbol id="icon-blank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 18h16"/><path d="M5 12h2M11 12h2M17 12h2"/></symbol>
+        <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
         <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
         <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
     </svg>
@@ -694,6 +730,7 @@
                     <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
                     <span id="volume-value" class="volume-value">100%</span>
                 </div>
+                <button id="speed" type="button" class="small speed" aria-haspopup="menu" aria-expanded="false" aria-controls="speed-menu" aria-label="Playback speed 1×" title="Playback speed" hidden><span id="speed-label">1×</span><svg><use href="#icon-chevron"/></svg></button>
                 <span class="spacer"></span>
                 <span id="hint" class="hint" tabindex="0" role="img" aria-label="Click to jump there · scroll to zoom · drag to move · double-click to fit" title="Click to jump there · scroll to zoom · drag to move · double-click to fit" hidden><svg><use href="#icon-help"/></svg></span>
                 <span id="zoom" class="zoom" hidden></span>
@@ -749,5 +786,6 @@
     </main>
 
     <script type="module" src="./lyrics-editor.js"></script>
+    <div id="speed-menu" class="menu" role="menu" aria-label="Playback speed" hidden></div>
 </body>
 </html>

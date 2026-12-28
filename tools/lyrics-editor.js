@@ -64,8 +64,10 @@ const BAND_COLORS = { mids: "rgb(140 180 42)", highs: "rgb(222 150 52)", vocals:
 /** How far a vocals file's length may be from the song's, in seconds. */
 const VOCALS_LENGTH_SLACK = 1;
 
-/** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center" } & Record<keyof SETTINGS, number>} */
-const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left" };
+/** Playback speeds, the music player's. */
+const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+/** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center", speed: number } & Record<keyof SETTINGS, number>} */
+const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left", speed: 1 };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
@@ -75,6 +77,9 @@ try {
     }
     if (!(settings.band in BANDS) && settings.band !== "color") {
         settings.band = "all";
+    }
+    if (!SPEEDS.includes(settings.speed)) {
+        settings.speed = 1;
     }
     if (settings.align !== "center") {
         settings.align = "left";
@@ -129,7 +134,7 @@ function showState(state, detail = "") {
     if (state !== "none") {
         $("playhead").hidden = true;
     }
-    for (const id of ["play", "time", "volume-control", "hint", "zoom", "fit"]) {
+    for (const id of ["play", "time", "volume-control", "speed", "hint", "zoom", "fit"]) {
         $(id).hidden = state !== "none";
     }
 }
@@ -837,6 +842,116 @@ $("mute").addEventListener("click", () => {
         player.muted = true;
     }
 });
+
+// Playback speed, like the music player's: a menu of presets (arrow keys move, Esc closes), the wheel on the button
+// steps through them. Remembered; the browser keeps the pitch.
+const speedButton = $("speed");
+const speedMenu = $("speed-menu");
+speedMenu.replaceChildren(...SPEEDS.map(speed => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitemradio");
+    item.tabIndex = -1;
+    item.dataset.speed = String(speed);
+    const text = document.createElement("span");
+    text.textContent = `${speed}×`;
+    item.append(text);
+    item.insertAdjacentHTML("beforeend", `<svg aria-hidden="true"><use href="#icon-check"/></svg>`);
+    return item;
+}));
+function showSpeed() {
+    // The default rate is what a newly opened song starts with; loading resets the rate to it.
+    player.defaultPlaybackRate = settings.speed;
+    player.playbackRate = settings.speed;
+    const text = `${settings.speed}×`;
+    $("speed-label").textContent = text;
+    speedButton.setAttribute("aria-label", `Playback speed ${text}`);
+    speedButton.classList.toggle("changed", settings.speed !== 1);
+    for (const item of speedMenu.children) {
+        item.setAttribute("aria-checked", String(Number(/** @type {HTMLElement} */ (item).dataset.speed) === settings.speed));
+    }
+}
+/** @param {number} speed */
+function setSpeed(speed) {
+    settings.speed = speed;
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {}
+    showSpeed();
+}
+// The button's tooltip stays shut while the menu is open and after a pick (focus coming back would show it), until the
+// pointer comes back to the button or focus moves on.
+/** @returns {{ hide(): void, disable(): void, enable(): void } | undefined} */
+const speedTip = () => /** @type {any} */ (speedButton)._tippy;
+function muteSpeedTip() {
+    speedTip()?.hide();
+    speedTip()?.disable();
+}
+for (const type of ["pointerenter", "blur"]) {
+    speedButton.addEventListener(type, () => {
+        if (speedMenu.hidden) {
+            speedTip()?.enable();
+        }
+    });
+}
+function openSpeedMenu() {
+    muteSpeedTip();
+    speedMenu.hidden = false;
+    const bounds = speedButton.getBoundingClientRect();
+    speedMenu.style.left = `${Math.max(4, Math.min(bounds.left, window.innerWidth - speedMenu.offsetWidth - 4))}px`;
+    const below = bounds.bottom + 4;
+    speedMenu.style.top = `${below + speedMenu.offsetHeight > window.innerHeight - 4 ? Math.max(4, bounds.top - speedMenu.offsetHeight - 4) : below}px`;
+    speedButton.setAttribute("aria-expanded", "true");
+    /** @type {HTMLElement} */ (speedMenu.querySelector("[aria-checked=true]") ?? speedMenu.firstElementChild).focus();
+}
+function closeSpeedMenu(focusButton = false) {
+    if (speedMenu.hidden) {
+        return;
+    }
+    speedMenu.hidden = true;
+    speedButton.setAttribute("aria-expanded", "false");
+    muteSpeedTip();
+    if (focusButton) {
+        speedButton.focus();
+    }
+}
+speedButton.addEventListener("click", () => speedMenu.hidden ? openSpeedMenu() : closeSpeedMenu());
+speedButton.addEventListener("wheel", event => {
+    event.preventDefault();
+    const index = SPEEDS.indexOf(settings.speed) + (event.deltaY < 0 ? 1 : -1);
+    setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, index))]);
+}, { passive: false });
+speedMenu.addEventListener("click", event => {
+    const item = event.target instanceof Element ? event.target.closest("[data-speed]") : null;
+    if (item instanceof HTMLElement) {
+        setSpeed(Number(item.dataset.speed));
+        closeSpeedMenu(true);
+    }
+});
+speedMenu.addEventListener("keydown", event => {
+    const items = /** @type {HTMLElement[]} */ ([...speedMenu.children]);
+    const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    /** @type {Record<string, number>} */
+    const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 };
+    if (event.key in moves) {
+        event.preventDefault();
+        items[Math.max(0, Math.min(items.length - 1, moves[event.key]))].focus();
+    } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSpeedMenu(true);
+    } else if (event.key === "Tab") {
+        closeSpeedMenu();
+    }
+});
+document.addEventListener("pointerdown", event => {
+    if (event.target instanceof Node && !speedButton.contains(event.target) && !speedMenu.contains(event.target)) {
+        closeSpeedMenu();
+    }
+});
+window.addEventListener("resize", () => closeSpeedMenu());
+document.addEventListener("scroll", () => closeSpeedMenu(), true);
+showSpeed();
 
 /** Time readout and playhead line; while playing, the view pages along when the line leaves it. */
 function showPlayhead() {
