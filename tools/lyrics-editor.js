@@ -1170,7 +1170,7 @@ saveButton.addEventListener("click", () => {
 });
 
 // Opened from the music player: ?track=<track key> opens that song from the player's library, with its lyrics file
-// (.lyrics.json, else .lrc) when there is one.
+// (.lyrics.json, else .lrc) and vocals (.vocals.mp3) when there are.
 /** @type {{ handle: FileSystemDirectoryHandle, path: string } | null} a folder the browser must be allowed to read first */
 let waitingFolder = null;
 const libraryTrack = new URLSearchParams(location.search).get("track");
@@ -1209,6 +1209,11 @@ async function openFromLibrary(key) {
         ?? await findSiblingFile(source.handle, path, ".lrc").catch(() => null);
     if (lyrics) {
         await openLyrics(lyrics);
+    }
+    // The vocals tools/split-vocals.py saves next to the song.
+    const vocalsFile = await findSiblingFile(source.handle, path, ".vocals.mp3").catch(() => null);
+    if (vocalsFile) {
+        await openVocals(vocalsFile);
     }
 }
 
