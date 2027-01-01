@@ -66,8 +66,8 @@ const VOCALS_LENGTH_SLACK = 1;
 
 /** Playback speeds, the music player's. */
 const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-/** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center", speed: number } & Record<keyof SETTINGS, number>} */
-const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left", speed: 1 };
+/** @type {{ band: keyof BANDS | "color", expanded: boolean, align: "left" | "center", speed: number, volume: number, muted: boolean } & Record<keyof SETTINGS, number>} */
+const settings = { band: "all", smooth: 100, contrast: 0, width: 1600, wave: 90, expanded: false, align: "left", speed: 1, volume: 1, muted: false };
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     for (const key of Object.keys(settings)) {
@@ -77,6 +77,9 @@ try {
     }
     if (!(settings.band in BANDS) && settings.band !== "color") {
         settings.band = "all";
+    }
+    if (!(settings.volume >= 0 && settings.volume <= 1)) {
+        settings.volume = 1;
     }
     if (!SPEEDS.includes(settings.speed)) {
         settings.speed = 1;
@@ -849,7 +852,18 @@ function setVolume(level) {
         player.volume = level / 100;
     }
 }
-player.addEventListener("volumechange", showVolume);
+// Remembered, like the speed.
+player.volume = settings.volume;
+player.muted = settings.muted;
+showVolume();
+player.addEventListener("volumechange", () => {
+    showVolume();
+    settings.volume = player.volume;
+    settings.muted = player.muted;
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {}
+});
 volumeInput.addEventListener("input", () => setVolume(Number(volumeInput.value)));
 volumeInput.addEventListener("wheel", event => {
     event.preventDefault();
