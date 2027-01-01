@@ -31,10 +31,12 @@ const DRAG_THRESHOLD = 3;
  *     duration: () => number,
  *     onSeek: (time: number) => void,
  *     onChange: (lines: Line[]) => void,
- *     onEdge: (time: number | null) => void
- * }} options Positions are in pixels from the strip's inner left edge.
+ *     onEdge: (time: number | null) => void,
+ *     fit: (line: Line, room: { from: number, to: number }) => { start: number, end: number } | null,
+ *     canFit: () => boolean
+ * }} options `fit` gives a line's start and end fitted to something (the vocals), within the free time around it. Positions are in pixels from the strip's inner left edge.
  */
-export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onChange, onEdge }) {
+export function createTrack({ element, list, formatTime, timeToX, xToTime, duration, onSeek, onChange, onEdge, fit, canFit }) {
     /** @type {Line[]} sorted by start */
     let lines = [];
     /** @type {Line | null} */
@@ -49,7 +51,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
     let redoStack = [];
     /** @type {Map<Line, HTMLElement>} on the strip */
     const views = new Map();
-    /** @type {Map<Line, { element: HTMLElement, start: HTMLInputElement, end: HTMLInputElement, length: HTMLInputElement, text: HTMLInputElement }>} in the list */
+    /** @type {Map<Line, { element: HTMLElement, start: HTMLInputElement, end: HTMLInputElement, length: HTMLInputElement, text: HTMLInputElement, fit: HTMLButtonElement }>} in the list */
     const rows = new Map();
     /** @type {Map<Item, { element: HTMLElement, label: HTMLInputElement | null }>} group and empty-line rows in the list */
     const itemRows = new Map();
@@ -186,6 +188,7 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             const row = /** @type {NonNullable<ReturnType<typeof rows.get>>} */ (rows.get(line));
             row.element.classList.toggle("selected", line === selected);
             row.element.classList.toggle("active", line === active);
+            row.fit.disabled = !canFit();
             // A field being typed in keeps what's typed.
             for (const [input, value] of [[row.start, formatTime(line.start)], [row.end, formatTime(line.end)], [row.length, formatLength(line)], [row.text, line.text]]) {
                 if (input !== document.activeElement && input.value !== value) {
@@ -277,7 +280,8 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
             itemRows.get(item)?.label?.focus();
         });
         const blankButton = iconButton("icon-blank", "Empty line above", () => addAbove(line, { blank: true }));
-        element.append(startInput, dash, endInput, lengthInput, textInput, groupButton, blankButton, deleteButton);
+        const fitButton = iconButton("icon-fit", "Fit to the vocals (A)", () => fitLine(line));
+        element.append(startInput, dash, endInput, lengthInput, fitButton, textInput, groupButton, blankButton, deleteButton);
 
         element.addEventListener("click", event => {
             if (!(event.target instanceof HTMLInputElement)) {
@@ -379,7 +383,21 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
                 textInput.blur();
             }
         });
-        return { element, start: startInput, end: endInput, length: lengthInput, text: textInput };
+        return { element, start: startInput, end: endInput, length: lengthInput, text: textInput, fit: fitButton };
+    }
+
+    /**
+     * Moves a line's start and end to where `fit` puts them, within the free time around it (undoable).
+     * @param {Line} line
+     */
+    function fitLine(line) {
+        const span = canFit() ? fit(line, room(line)) : null;
+        if (span && (span.start !== line.start || span.end !== line.end)) {
+            remember();
+            line.start = span.start;
+            line.end = span.end;
+            changed();
+        }
     }
 
     /**
@@ -717,6 +735,14 @@ export function createTrack({ element, list, formatTime, timeToX, xToTime, durat
                 active = playing;
                 render();
             }
+        },
+        /** Fits the selected line (see `fit`). @returns {boolean} whether there was a line to fit */
+        fitSelected() {
+            if (!selected) {
+                return false;
+            }
+            fitLine(selected);
+            return true;
         },
         /**
          * Shortcuts for the selected line, and undo / redo.

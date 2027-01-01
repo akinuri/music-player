@@ -526,7 +526,9 @@ const track = createTrack({
             schedulePreview();
         }
     },
-    onEdge: showEdgeGuide
+    onEdge: showEdgeGuide,
+    fit: (line, room) => fitToVocals(line, room),
+    canFit: () => vocals !== null
 });
 
 /**
@@ -621,6 +623,65 @@ function showLyricsMarker() {
 
 // Vocals: the song's vocals on their own, from a separate file (Demucs makes one: demucs --two-stems=vocals song.mp3),
 // shown in a lane under the song so line starts can go where the singing starts. A new song drops them.
+// Fitting a line to the vocals (A, with a line selected): its start and end go to the singing under it. A help for
+// rough placement, not a replacement for listening: it takes the whole of the singing it's under, so a line that runs
+// straight into the next ends at its neighbour, and reverb or backing vocals can stretch it.
+/** Loudness steps, in seconds, and the window each one is measured over. */
+const FIT_STEP = 0.01;
+const FIT_WINDOW = 0.03;
+/** Singing counts from this share of the loudest singing around the line (about −26 dB). */
+const FIT_THRESHOLD = 0.05;
+/** Dips shorter than this don't end a stretch of singing. Pauses inside a line don't matter (it takes all of its singing), so
+ * this is short: a pause between two lines is often just a fifth of a second. */
+const FIT_GAP = 0.08;
+/** How far around the line to look for its singing, at most, in seconds (the lines next to it are the real limit). */
+const FIT_REACH = 10;
+/**
+ * The line's start and end fitted to the singing under it, within the free time around it; null when there's no
+ * singing there.
+ * @param {import("./track.js").Line} line @param {{ from: number, to: number }} room
+ */
+function fitToVocals(line, room) {
+    if (!vocals) {
+        return null;
+    }
+    const from = Math.max(room.from, line.start - FIT_REACH);
+    const to = Math.min(room.to, line.end + FIT_REACH);
+    const rate = vocals.sampleRate;
+    const levels = [];
+    for (let t = from; t < to; t += FIT_STEP) {
+        levels.push(rms(vocals, (t + FIT_STEP / 2 - FIT_WINDOW / 2) * rate, (t + FIT_STEP / 2 + FIT_WINDOW / 2) * rate));
+    }
+    const threshold = Math.max(...levels, 0) * FIT_THRESHOLD;
+    // Stretches of singing, with short pauses bridged.
+    /** @type {{ start: number, end: number }[]} */
+    const phrases = [];
+    levels.forEach((level, i) => {
+        if (level <= threshold) {
+            return;
+        }
+        const start = from + i * FIT_STEP;
+        const last = phrases.at(-1);
+        if (last && start - last.end < FIT_GAP) {
+            last.end = start + FIT_STEP;
+        } else {
+            phrases.push({ start, end: start + FIT_STEP });
+        }
+    });
+    // The line's own phrases: mostly under it, or long enough under it to count (so a neighbour's tail it touches
+    // doesn't pull it over).
+    const own = phrases.filter(phrase => {
+        const overlap = Math.min(phrase.end, line.end) - Math.max(phrase.start, line.start);
+        return overlap >= Math.min(0.5, (phrase.end - phrase.start) * 0.4);
+    });
+    if (!own.length) {
+        return null;
+    }
+    const start = Math.max(room.from, own[0].start);
+    const end = Math.min(room.to, /** @type {{ end: number }} */ (own.at(-1)).end);
+    return end > start ? { start: Math.round(start * 1000) / 1000, end: Math.round(end * 1000) / 1000 } : null;
+}
+
 /** @param {Audio | null} measured @param {string} name */
 function setVocals(measured, name) {
     vocals = measured;
@@ -1136,6 +1197,12 @@ fitButton.addEventListener("click", fit);
 document.addEventListener("keydown", event => {
     // The selected line's keys (and undo) come first; Esc then only drops the selection.
     if (audio && track.handleKey(event)) {
+        event.preventDefault();
+        return;
+    }
+    const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (vocals && !typing && event.key.toLowerCase() === "a" && !event.ctrlKey && !event.metaKey && !event.altKey
+        && track.fitSelected()) {
         event.preventDefault();
         return;
     }
