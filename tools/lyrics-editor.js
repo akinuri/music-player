@@ -142,6 +142,42 @@ function showState(state, detail = "") {
     }
 }
 
+/**
+ * The decoded song as a 16-bit WAV, for playing. The browser plays an MP3 itself only roughly where it's sent: in a VBR
+ * file it can land up to a second away from where it says it is (and stays that far off until the next jump), so what's
+ * heard wouldn't match the waveform. A WAV lands exactly, and is the very audio the waveform is drawn from.
+ * @param {AudioBuffer} buffer
+ */
+function toWav(buffer) {
+    const channels = buffer.numberOfChannels;
+    const length = buffer.length;
+    const bytes = new DataView(new ArrayBuffer(44 + length * channels * 2));
+    const text = (at, value) => [...value].forEach((char, i) => bytes.setUint8(at + i, char.charCodeAt(0)));
+    text(0, "RIFF");
+    bytes.setUint32(4, 36 + length * channels * 2, true);
+    text(8, "WAVE");
+    text(12, "fmt ");
+    bytes.setUint32(16, 16, true);
+    bytes.setUint16(20, 1, true);
+    bytes.setUint16(22, channels, true);
+    bytes.setUint32(24, buffer.sampleRate, true);
+    bytes.setUint32(28, buffer.sampleRate * channels * 2, true);
+    bytes.setUint16(32, channels * 2, true);
+    bytes.setUint16(34, 16, true);
+    text(36, "data");
+    bytes.setUint32(40, length * channels * 2, true);
+    const data = Array.from({ length: channels }, (_, channel) => buffer.getChannelData(channel));
+    let at = 44;
+    for (let i = 0; i < length; i++) {
+        for (let channel = 0; channel < channels; channel++) {
+            const sample = Math.max(-1, Math.min(1, data[channel][i]));
+            bytes.setInt16(at, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+            at += 2;
+        }
+    }
+    return new Blob([bytes], { type: "audio/wav" });
+}
+
 /** @type {{ handle: FileSystemDirectoryHandle, path: string } | null} the open song's folder in the music player's library, for Save */
 let songFile = null;
 
@@ -179,7 +215,7 @@ async function openFile(file) {
         $("file").title = file.name;
         player.pause();
         URL.revokeObjectURL(player.src);
-        player.src = URL.createObjectURL(file);
+        player.src = URL.createObjectURL(toWav(buffer));
         songFile = null;
         setVocals(null, "");
         $("save-lyrics").title = "Open the song from the music player to save next to it";
