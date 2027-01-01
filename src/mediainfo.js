@@ -136,6 +136,25 @@ function readVbrHeader(bytes, at, header) {
   return null;
 }
 
+// Whether an MP3 says it has a variable bit rate (a Xing or VBRI header in its first frame). Browsers jump in such a
+// file only roughly (by the header's table of contents), up to a second away from where they say they are.
+export function isVbrMp3(bytes) {
+  const start = Math.min(bytes.length, readId3v2Size(bytes));
+  const end = Math.min(bytes.length, start + 64 * 1024);
+  for (let at = start; at + 4 <= end; at++) {
+    const header = confirmedFrame(bytes, at, bytes.length);
+    if (header) return !!readVbrHeader(bytes, at, header)?.vbr;
+  }
+  return false;
+}
+
+// How many bytes an ID3v2 tag at the start takes, footer included; 0 without one.
+function readId3v2Size(bytes) {
+  if (bytes.length < 10 || latin1(bytes.subarray(0, 3)) !== "ID3") return 0;
+  const size = (bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9];
+  return size + 10 + (bytes[3] === 4 && bytes[5] & 0x10 ? 10 : 0);
+}
+
 // Where the trailing tags are: ID3v1 (the last 128 bytes) and APEv2 (just before it, or at the very end).
 function readTrailingTags(bytes) {
   let end = bytes.length;
@@ -210,7 +229,7 @@ function readId3v2(bytes) {
   const version = bytes[3];
   const flags = bytes[5];
   const size = (bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9];
-  const tag = { version: `2.${version}.${bytes[4]}`, size: size + 10 + (version === 4 && flags & 0x10 ? 10 : 0), flags: [], frames: [], padding: 0, note: "" };
+  const tag = { version: `2.${version}.${bytes[4]}`, size: readId3v2Size(bytes), flags: [], frames: [], padding: 0, note: "" };
   if (flags & 0x80) tag.flags.push("Unsynchronised");
   if (flags & 0x40) tag.flags.push("Extended header");
   if (flags & 0x20) tag.flags.push("Experimental");

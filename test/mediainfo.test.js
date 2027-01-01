@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeMedia, formatBytes, formatDuration, mediaInfoText, parseFrameHeader } from "../src/mediainfo.js";
+import { describeMedia, formatBytes, formatDuration, isVbrMp3, mediaInfoText, parseFrameHeader } from "../src/mediainfo.js";
 
 const ascii = text => Array.from(text, char => char.charCodeAt(0));
 const safe32 = value => [(value >> 21) & 0x7f, (value >> 14) & 0x7f, (value >> 7) & 0x7f, value & 0x7f];
@@ -106,4 +106,17 @@ test("other formats get their file details only; text output lines up", () => {
   assert.equal(rowsOf(sections, "File").Size, "2.00 KiB (2,048 bytes)");
   assert.equal(mediaInfoText(sections).split("\n")[1], "Name  song.flac");
   assert.equal(formatBytes(1), "1 byte");
+});
+
+test("tells variable bit rate MP3s (Xing or VBRI header) from constant ones (none, or LAME's Info header)", () => {
+  const sideInfo = new Array(32).fill(0);
+  const tagged = tag => Uint8Array.from([...frame(9, [...sideInfo, ...ascii(tag), ...be32(0)]), ...frame(9), ...frame(9)]);
+  const id3 = [...ascii("ID3"), 3, 0, 0, ...safe32(20), ...new Array(20).fill(0)];
+  assert.equal(isVbrMp3(tagged("Xing")), true);
+  assert.equal(isVbrMp3(Uint8Array.from([...id3, ...tagged("Xing")])), true);
+  assert.equal(isVbrMp3(tagged("Info")), false);
+  assert.equal(isVbrMp3(Uint8Array.from([...frame(9), ...frame(9), ...frame(9)])), false);
+  const vbri = Uint8Array.from([...frame(9, [...sideInfo, ...ascii("VBRI"), ...new Array(14).fill(0)]), ...frame(9)]);
+  assert.equal(isVbrMp3(vbri), true);
+  assert.equal(isVbrMp3(Uint8Array.from(ascii("not audio at all"))), false);
 });

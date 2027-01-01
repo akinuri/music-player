@@ -1,4 +1,16 @@
 import { getTrackFile } from "./filesystem.js";
+import { isVbrMp3 } from "./mediainfo.js";
+
+// A VBR MP3 is fed to the audio element through Media Source, which reads every frame and so jumps exactly; played
+// directly, the browser jumps by the file's rough table of contents and can be up to a second off from the time it
+// reports (so lyrics and the visualizer would run off). Anything Media Source won't take plays directly.
+async function sourceFor(file) {
+  if (typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) return { url: URL.createObjectURL(file) };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isVbrMp3(bytes)) return { url: URL.createObjectURL(file) };
+  const source = new MediaSource();
+  return { url: URL.createObjectURL(source), source, bytes };
+}
 
 export class Playback {
   constructor({ onChange, onEnded, onError }) {
@@ -38,9 +50,33 @@ export class Playback {
     try {
       const file = given || await getTrackFile(directory, filePath);
       if (request !== this.request) return;
+      const { url, source, bytes } = await sourceFor(file);
+      if (request !== this.request) {
+        URL.revokeObjectURL(url);
+        return;
+      }
       this.pendingPath = null;
-      this.url = URL.createObjectURL(file);
+      this.url = url;
       this.path = path;
+      if (source) {
+        source.addEventListener("sourceopen", () => {
+          if (request !== this.request) return;
+          try {
+            const buffer = source.addSourceBuffer("audio/mpeg");
+            buffer.addEventListener("updateend", () => {
+              if (source.readyState === "open") source.endOfStream();
+            }, { once: true });
+            buffer.appendBuffer(bytes);
+          } catch (error) {
+            // Too big for Media Source's buffer, say: play the file directly after all.
+            console.warn("Playing directly, without exact seeking:", error);
+            URL.revokeObjectURL(this.url);
+            this.url = URL.createObjectURL(file);
+            this.audio.src = this.url;
+            if (autoplay) this.audio.play().catch(() => {});
+          }
+        }, { once: true });
+      }
       if (startAt > 0) {
         this.audio.addEventListener("loadedmetadata", () => {
           if (request === this.request && startAt < this.audio.duration) this.audio.currentTime = startAt;
