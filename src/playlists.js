@@ -25,7 +25,9 @@ export function createSavedPlaylist(name, library, existing, id = crypto.randomU
     name: trimmedName,
     sources: sourcesFor(library.playlist, library.sources),
     tracks: library.playlist.map(path => snapshotTrack(path, tracksByPath.get(path))),
-    savedAt: Date.now()
+    savedAt: Date.now(),
+    // A locked playlist can't be deleted until it's unlocked; saving over it keeps the lock.
+    ...(existing?.locked ? { locked: true } : {})
   };
 }
 

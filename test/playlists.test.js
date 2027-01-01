@@ -74,9 +74,11 @@ test("saves an independent playlist snapshot with the folders it uses, retaining
   ]);
 });
 
-test("replacing a playlist keeps its identity and validates the input", () => {
+test("replacing a playlist keeps its identity and lock, and validates the input", () => {
   const library = { sources: [], playlist: ["s1:one.mp3"], tracks: [] };
   assert.equal(createSavedPlaylist("Mix", library, { id: "original" }, "new").id, "original");
+  assert.equal(createSavedPlaylist("Mix", library, { id: "original", locked: true }, "new").locked, true);
+  assert.equal("locked" in createSavedPlaylist("Mix", library, { id: "original" }, "new"), false);
   assert.throws(() => createSavedPlaylist("  ", library, null, "id"), /playlist name/);
   assert.throws(() => createSavedPlaylist("Mix", { ...library, playlist: [] }, null, "id"), /Add tracks/);
 });

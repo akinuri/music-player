@@ -1073,6 +1073,8 @@ const buttonTitles = {
   remove: "Remove from playlist",
   load: "Load playlist",
   clear: "Delete playlist",
+  lock: "Unlock playlist",
+  unlock: "Lock playlist, so it can't be deleted",
   export: "Export playlist",
   import: "Import playlists",
   rename: "Rename playlist"
@@ -1615,7 +1617,8 @@ function render() {
       button("rename", `Rename playlist: ${selected.name}`, () => openRename(selected), busy),
       button("export", `Export playlist: ${selected.name}`, () => exportPlaylists([selected], selected.name), busy),
       button("load", `Load playlist: ${selected.name}`, () => loadPlaylist(selected), busy),
-      button("clear", `Delete playlist: ${selected.name}`, () => removeSavedPlaylist(selected), busy)
+      lockButton(selected),
+      button("clear", `Delete playlist: ${selected.name}`, () => removeSavedPlaylist(selected), busy || !!selected.locked)
     );
     selected.tracks.forEach((track, index) => {
       const currentTrack = selectedPlaylistPaths ? trackFor(selectedPlaylistPaths[index]) : null;
@@ -1644,7 +1647,7 @@ function render() {
       makeReorderable(row, index, elements["saved-playlists"], (from, to) => updateSavedTracks(selected, moveItem(selected.tracks, from, to), "reorder"));
       elements["saved-playlists"].append(row);
     });
-  } else [...savedPlaylists].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).forEach((saved, index) => {
+  } else [...savedPlaylists].sort((a, b) => Number(!!b.locked) - Number(!!a.locked) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).forEach((saved, index) => {
     const trackCount = saved.tracks.length;
     const row = itemRow(index, saved.name, [`${trackCount.toLocaleString()} ${trackCount === 1 ? "track" : "tracks"}`, formatTotal(saved.tracks)], "", "cursor-pointer sm:px-6");
     const nameButton = document.createElement("button");
@@ -1661,7 +1664,8 @@ function render() {
     actions.append(
       button("rename", `Rename playlist: ${saved.name}`, () => openRename(saved), busy, true),
       button("load", `Load playlist: ${saved.name}`, () => loadPlaylist(saved), busy, true),
-      button("clear", `Delete playlist: ${saved.name}`, () => removeSavedPlaylist(saved), busy, true)
+      lockButton(saved, true),
+      button("clear", `Delete playlist: ${saved.name}`, () => removeSavedPlaylist(saved), busy || !!saved.locked, true)
     );
     row.append(actions);
     elements["saved-playlists"].append(row);
@@ -2196,8 +2200,34 @@ async function playSavedTrack(saved, index) {
   if (paths) playTrack(paths[index]);
 }
 
+// The lock on a saved playlist: pressed (the closed lock) while locked, which fades its delete button.
+function lockButton(saved, compact = false) {
+  const element = button(saved.locked ? "lock" : "unlock", `${saved.locked ? "Unlock" : "Lock"} playlist: ${saved.name}`, () => setPlaylistLocked(saved, !saved.locked), busy, compact);
+  element.setAttribute("aria-pressed", String(!!saved.locked));
+  element.classList.add("aria-pressed:border-bd-acc", "aria-pressed:bg-accent-soft", "aria-pressed:text-deep");
+  return element;
+}
+
+async function setPlaylistLocked(saved, locked) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const { locked: _, ...rest } = saved;
+    const updated = locked ? { ...rest, locked: true } : rest;
+    await saveSavedPlaylist(updated);
+    savedPlaylists = savedPlaylists.map(item => item.id === saved.id ? updated : item);
+  } catch (error) {
+    console.error("Could not lock or unlock playlist:", error);
+    notice(`Couldn't ${locked ? "lock" : "unlock"} the playlist.`, true);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 async function removeSavedPlaylist(saved) {
-  if (busy || !window.confirm(`Delete the saved playlist "${saved.name}"?`)) return;
+  if (busy || saved.locked || !window.confirm(`Delete the saved playlist "${saved.name}"?`)) return;
   busy = true;
   render();
   try {
