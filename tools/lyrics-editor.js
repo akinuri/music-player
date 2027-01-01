@@ -433,6 +433,25 @@ function drawRuler(ctx, box, start, end, color, pixelRatio = 1) {
     ctx.textAlign = "left";
 }
 
+/**
+ * Where each lyrics group (Verse, Chorus…) starts: a faint line down the wave at its first line's start.
+ * @param {CanvasRenderingContext2D} ctx @param {{ x: number, y: number, width: number, height: number }} box
+ * @param {number} start @param {number} end @param {string} color @param {number} pixelRatio
+ */
+function drawGroupMarks(ctx, box, start, end, color, pixelRatio) {
+    ctx.fillStyle = color;
+    for (const time of groupStarts(track.lines)) {
+        if (time >= start && time <= end) {
+            ctx.fillRect(Math.round(box.x + ((time - start) / (end - start)) * box.width), box.y, pixelRatio, box.height);
+        }
+    }
+}
+/** @param {import("./track.js").Line[]} lines @returns {number[]} */
+function groupStarts(lines) {
+    return lines.filter(line => line.before?.some(item => "group" in item)).map(line => line.start);
+}
+let drawnGroupStarts = "";
+
 /** Theme colour from the page's CSS variables. */
 function themeColor(name) {
     return `rgb(${getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()})`;
@@ -458,6 +477,7 @@ function drawPreview() {
     ctx.fillRect(0, 0, width, height);
     const lanes = vocals ? [...layers, { band: "vocals", audio: vocals }] : layers;
     drawLayers(ctx, box, view.start, view.end, themeColor("primary"), ratio, lanes);
+    drawGroupMarks(ctx, box, view.start, view.end, themeColor("fg").replace(")", " / 0.5)"), ratio);
     drawRuler(ctx, box, view.start, view.end, themeColor("faint"), ratio);
 
     previewBox = { x: pad, y: top, width: canvas.clientWidth - pad * 2, height: settings.wave };
@@ -496,6 +516,12 @@ const track = createTrack({
         $("export-lrc").disabled = !audio || lines.length === 0;
         $("copy-lyrics").disabled = !audio || lines.length === 0;
         showLyrics(lines);
+        // The preview's group marks, redrawn only when they moved: drawing the preview lays out the track, which ends up here.
+        const starts = groupStarts(lines).join();
+        if (starts !== drawnGroupStarts) {
+            drawnGroupStarts = starts;
+            schedulePreview();
+        }
     },
     onEdge: showEdgeGuide
 });
